@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset AndrewAI sign-in</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 420px; margin: 12vh auto; padding: 16px; color-scheme: light dark; }
+  button { width: 100%; padding: 12px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 8px; background: #2f6fed; color: #fff; cursor: pointer; }
+  #log { margin-top: 16px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Reset AndrewAI sign-in</h1>
+<p>For testing and demos. This removes the "already approved" record for every app connected to your AndrewAI account and signs this browser out, so the next connect shows the full sign-in and Allow screens.</p>
+<button id="go">Reset now</button>
+<div id="log"></div>
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
+  const supabase = createClient("https://dnkucyqrymjhmxcccvyg.supabase.co", "sb_publishable_TCuWTVpZ-WfVcR4lapi7BA_2YHji0C0",
+    { auth: { persistSession: true, detectSessionInUrl: false, flowType: "implicit" } });
+  const log = (t) => (document.getElementById("log").textContent += t + "\n");
+  document.getElementById("go").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { log("This browser isn't signed in to AndrewAI, so there's nothing to reset here. If ChatGPT still skips the Allow screen, sign in once on the AndrewAI page and run this reset again."); e.target.disabled = false; return; }
+    log(`Signed in as ${user.email}`);
+    const { data: grants, error } = await supabase.auth.oauth.listGrants();
+    if (error) log(`Could not list approvals: ${error.message}`);
+    for (const g of grants ?? []) {
+      const clientId = g.client_id ?? g.client?.client_id ?? g.client?.id;
+      const name = g.client_name ?? g.client?.client_name ?? g.client?.name ?? clientId;
+      const { error: err } = await supabase.auth.oauth.revokeGrant({ clientId });
+      log(err ? `Could not remove ${name}: ${err.message}` : `Removed approval for ${name}`);
+    }
+    if (!grants?.length) log("No approvals found.");
+    await supabase.auth.signOut();
+    log("Signed out. Done. Disconnect AndrewAI in ChatGPT and connect again.");
+    e.target.disabled = false;
+  });
+</script>
+</body>
+</html>
