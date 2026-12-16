@@ -39,7 +39,7 @@
 
   <section id="step-code" class="hidden">
     <form id="form-code">
-      <label for="code">We emailed a sign-in link to <span id="sent-to"></span>. Click it, or enter the code here if the email has one.</label>
+      <label for="code">Enter the code we emailed to <span id="sent-to"></span></label>
       <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
       <button type="submit">Sign in</button>
     </form>
@@ -101,7 +101,7 @@
     busy(e.target, false);
     if (error) return say(error.message, true);
     $("sent-to").textContent = email; show("step-code"); $("code").focus();
-    say("Check your inbox (and spam). Click the sign-in link in the email, or type the code if the email shows one.");
+    say("Check your inbox (and spam). Type the code from the email here. (Clicking the link in the email also works.)");
   });
 
   $("form-code").addEventListener("submit", async (e) => {
