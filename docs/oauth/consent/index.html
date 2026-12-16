@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in to AndrewAI</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2f6fed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 16px; background: Canvas; color: CanvasText; }
+  main { width: 100%; max-width: 380px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; opacity: .75; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; font-size: 1.1rem; padding: 12px; border: 1px solid #8888; border-radius: 8px; background: transparent; color: inherit; }
+  input.code { letter-spacing: .3em; text-align: center; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font-size: 1rem; font-weight: 600; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: inherit; border: 1px solid #8888; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .msg { margin-top: 14px; font-size: .95rem; }
+  .err { color: #d33; }
+  .card { border: 1px solid #8884; border-radius: 10px; padding: 14px; margin-bottom: 8px; }
+  .hidden { display: none; }
+  .link { background: none; border: 0; color: var(--accent); padding: 0; width: auto; margin-top: 10px; font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AndrewAI</h1>
+  <p class="sub" id="sub">Sign in to connect AndrewAI to ChatGPT.</p>
+
+  <section id="step-email" class="hidden">
+    <form id="form-email">
+      <label for="email">Email you bought AndrewAI with</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" required>
+      <button type="submit">Email me a code</button>
+    </form>
+  </section>
+
+  <section id="step-code" class="hidden">
+    <form id="form-code">
+      <label for="code">Enter the code we sent to <span id="sent-to"></span></label>
+      <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
+      <button type="submit">Sign in</button>
+    </form>
+    <button class="link" id="restart">Use a different email</button>
+  </section>
+
+  <section id="step-consent" class="hidden">
+    <div class="card">
+      <strong id="client-name">ChatGPT</strong> wants to use AndrewAI as
+      <strong id="user-email"></strong>.
+      <div id="scopes" style="margin-top:6px;opacity:.75;font-size:.9rem"></div>
+    </div>
+    <button id="approve">Allow</button>
+    <button id="deny" class="secondary">Cancel</button>
+    <button class="link" id="switch">Not you? Sign in with another email</button>
+  </section>
+
+  <div id="msg" class="msg"></div>
+</main>
+
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
+
+  const SUPABASE_URL = "https://dnkucyqrymjhmxcccvyg.supabase.co";
+  const PUBLISHABLE_KEY = "sb_publishable_TCuWTVpZ-WfVcR4lapi7BA_2YHji0C0";
+  const supabase = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: true, detectSessionInUrl: false } });
+
+  const $ = (id) => document.getElementById(id);
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id");
+  const show = (step) => ["step-email", "step-code", "step-consent"].forEach((s) => $(s).classList.toggle("hidden", s !== step));
+  const say = (text, isErr = false) => { $("msg").textContent = text || ""; $("msg").className = "msg" + (isErr ? " err" : ""); };
+  const busy = (form, on) => form.querySelectorAll("button").forEach((b) => (b.disabled = on));
+
+  async function start() {
+    if (!authorizationId) {
+      say("This page is opened by ChatGPT when you connect AndrewAI. Start from ChatGPT.", true);
+      return;
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return show("step-email");
+    await loadConsent(user);
+  }
+
+  async function loadConsent(user) {
+    say("");
+    const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
+    if (error) { show(null); return say(`This sign-in link has expired or is invalid. Go back to ChatGPT and try connecting again. (${error.message})`, true); }
+    if (!data.authorization_id && data.redirect_url) { say("Already approved, returning to ChatGPT..."); return location.assign(data.redirect_url); }
+    $("client-name").textContent = data.client?.name || data.client?.client_name || "An app";
+    $("user-email").textContent = user.email;
+    $("scopes").textContent = data.scope ? `Shares: ${data.scope.split(" ").join(", ")}` : "";
+    show("step-consent");
+  }
+
+  $("form-email").addEventListener("submit", async (e) => {
+    e.preventDefault(); busy(e.target, true); say("");
+    const email = $("email").value.trim().toLowerCase();
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    busy(e.target, false);
+    if (error) return say(error.message, true);
+    $("sent-to").textContent = email; show("step-code"); $("code").focus();
+    say("Check your inbox (and spam). The code expires in about an hour.");
+  });
+
+  $("form-code").addEventListener("submit", async (e) => {
+    e.preventDefault(); busy(e.target, true); say("");
+    const email = $("sent-to").textContent;
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: $("code").value.trim(), type: "email" });
+    busy(e.target, false);
+    if (error) return say(error.message, true);
+    await loadConsent(data.user);
+  });
+
+  $("restart").addEventListener("click", () => { show("step-email"); say(""); });
+  $("switch").addEventListener("click", async () => { await supabase.auth.signOut(); show("step-email"); say(""); });
+
+  $("approve").addEventListener("click", async () => {
+    $("approve").disabled = $("deny").disabled = true; say("Connecting...");
+    const { error } = await supabase.auth.oauth.approveAuthorization(authorizationId); // redirects back to ChatGPT
+    if (error) { $("approve").disabled = $("deny").disabled = false; say(error.message, true); }
+  });
+  $("deny").addEventListener("click", async () => {
+    $("approve").disabled = $("deny").disabled = true;
+    const { error } = await supabase.auth.oauth.denyAuthorization(authorizationId);
+    if (error) say(error.message, true);
+  });
+
+  start().catch((e) => say(String(e?.message || e), true));
+</script>
+</body>
+</html>
