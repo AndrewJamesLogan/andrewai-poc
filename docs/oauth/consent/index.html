@@ -39,7 +39,7 @@
 
   <section id="step-code" class="hidden">
     <form id="form-code">
-      <label for="code">Enter the code we sent to <span id="sent-to"></span></label>
+      <label for="code">We emailed a sign-in link to <span id="sent-to"></span>. Click it, or enter the code here if the email has one.</label>
       <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
       <button type="submit">Sign in</button>
     </form>
@@ -65,7 +65,7 @@
 
   const SUPABASE_URL = "https://dnkucyqrymjhmxcccvyg.supabase.co";
   const PUBLISHABLE_KEY = "sb_publishable_TCuWTVpZ-WfVcR4lapi7BA_2YHji0C0";
-  const supabase = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: true, detectSessionInUrl: false } });
+  const supabase = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "implicit" } });
 
   const $ = (id) => document.getElementById(id);
   const authorizationId = new URLSearchParams(location.search).get("authorization_id");
@@ -97,11 +97,11 @@
   $("form-email").addEventListener("submit", async (e) => {
     e.preventDefault(); busy(e.target, true); say("");
     const email = $("email").value.trim().toLowerCase();
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.href } });
     busy(e.target, false);
     if (error) return say(error.message, true);
     $("sent-to").textContent = email; show("step-code"); $("code").focus();
-    say("Check your inbox (and spam). The code expires in about an hour.");
+    say("Check your inbox (and spam). Click the sign-in link in the email, or type the code if the email shows one.");
   });
 
   $("form-code").addEventListener("submit", async (e) => {
@@ -125,6 +125,14 @@
     $("approve").disabled = $("deny").disabled = true;
     const { error } = await supabase.auth.oauth.denyAuthorization(authorizationId);
     if (error) say(error.message, true);
+  });
+
+  // Magic-link sign-in: the link returns here (same authorization_id) already signed in,
+  // or signs in another tab of this browser, which this tab hears about.
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" && session?.user && authorizationId && !$("step-code").classList.contains("hidden")) {
+      setTimeout(() => loadConsent(session.user), 0);
+    }
   });
 
   start().catch((e) => say(String(e?.message || e), true));
