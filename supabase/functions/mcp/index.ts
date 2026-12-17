@@ -23,9 +23,12 @@ function serverKey(): string {
 const db = createClient(SUPABASE_URL, serverKey(), { auth: { persistSession: false } });
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVER_INFO = { name: "andrewai-poc", version: "0.2.0" };
+const SERVER_INFO = { name: "andrewai-poc", version: "0.2.1" };
 const embedder = new Supabase.ai.Session("gte-small");
 const MATCH_COUNT = 6;
+const MAX_BATCH = 10;            // JSON-RPC messages per request
+const MAX_BODY_BYTES = 64_000;   // a question is a sentence or two
+const MAX_QUESTION_CHARS = 2_000;
 
 // Andrew's own instructions from the migrated GPT (skills/instructions/SKILL.md), condensed.
 const INSTRUCTIONS =
@@ -93,6 +96,19 @@ async function verify(req: Request): Promise<{ claims?: JWTPayload; error?: stri
   }
 }
 
+// The token proves who the caller was when it was issued (up to an hour ago). Check the
+// account still exists, isn't banned, has a confirmed email, and still has that email,
+// so deleting or banning a user cuts them off straight away.
+async function accountEmail(claims: JWTPayload): Promise<string | null> {
+  const { data, error } = await db.auth.admin.getUserById(String(claims.sub));
+  if (error || !data?.user) return null;
+  const u = data.user as typeof data.user & { banned_until?: string | null };
+  if (u.banned_until && new Date(u.banned_until) > new Date()) return null;
+  if (!u.email || !u.email_confirmed_at) return null;
+  const email = u.email.toLowerCase();
+  return email === String(claims.email).toLowerCase() ? email : null;
+}
+
 async function hasAccess(email: string): Promise<boolean> {
   const { data, error } = await db.from("entitlements").select("has_access").eq("email", email.toLowerCase()).maybeSingle();
   if (error) throw new Error(`entitlement lookup failed: ${error.message}`);
@@ -101,7 +117,14 @@ async function hasAccess(email: string): Promise<boolean> {
 
 async function callTool(params: any, claims: JWTPayload) {
   if (params?.name !== TOOL.name) throw { code: -32602, message: `Unknown tool: ${params?.name}` };
-  const email = String(claims.email).toLowerCase();
+  const email = await accountEmail(claims);
+  if (!email) {
+    console.log(JSON.stringify({ event: "denied_account", sub: claims.sub, client_id: claims.client_id }));
+    return {
+      isError: true,
+      content: [{ type: "text", text: "NO ACCESS: this AndrewAI sign-in is no longer valid. Tell the user to disconnect AndrewAI and connect again." }],
+    };
+  }
   if (!(await hasAccess(email))) {
     console.log(JSON.stringify({ event: "denied", email, client_id: claims.client_id }));
     return {
@@ -113,7 +136,7 @@ async function callTool(params: any, claims: JWTPayload) {
       }],
     };
   }
-  const question = String(params?.arguments?.question ?? "").trim();
+  const question = String(params?.arguments?.question ?? "").trim().slice(0, MAX_QUESTION_CHARS);
   if (!question) return { isError: true, content: [{ type: "text", text: "Please provide a question." }] };
   const data = await searchKnowledge(question);
   console.log(JSON.stringify({ event: "answered", email, client_id: claims.client_id, hits: data.length }));
@@ -181,8 +204,10 @@ async function handleRpc(msg: any, claims: JWTPayload) {
     return isNotification ? null : { jsonrpc: "2.0", id, result };
   } catch (e: any) {
     if (isNotification) return null;
-    const code = typeof e?.code === "number" ? e.code : -32603;
-    return { jsonrpc: "2.0", id, error: { code, message: e?.message ?? String(e) } };
+    if (typeof e?.code === "number") return { jsonrpc: "2.0", id, error: { code: e.code, message: e.message } };
+    // Don't hand database or library error text to the client; keep it in the logs.
+    console.log(JSON.stringify({ event: "internal_error", method, error: e?.message ?? String(e) }));
+    return { jsonrpc: "2.0", id, error: { code: -32603, message: "Internal error. Please try again." } };
   }
 }
 
@@ -212,9 +237,12 @@ Deno.serve(async (req) => {
   }
 
   let body: any;
-  try { body = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
+  const raw = await req.text();
+  if (raw.length > MAX_BODY_BYTES) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request too large" } }, 413);
+  try { body = JSON.parse(raw); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
 
   if (Array.isArray(body)) {
+    if (body.length > MAX_BATCH) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: `At most ${MAX_BATCH} messages per batch` } }, 400);
     const out = (await Promise.all(body.map((m) => handleRpc(m, claims)))).filter(Boolean);
     return out.length ? json(out) : new Response(null, { status: 202, headers: CORS });
   }
