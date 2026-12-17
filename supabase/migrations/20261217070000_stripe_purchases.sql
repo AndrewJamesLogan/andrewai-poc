@@ -1,5 +1,5 @@
 -- Stripe purchase pipeline: Stripe events -> purchases -> entitlements.
--- To be applied to project dnkucyqrymjhmxcccvyg as "stripe_purchases" (awaiting approval).
+-- Applied to project dnkucyqrymjhmxcccvyg on 2026-12-17 as "stripe_purchases".
 -- All tables are server-only (RLS on, no grants to anon/authenticated). Only the
 -- stripe-webhook and mcp Edge Functions touch them, with the service role.
 
