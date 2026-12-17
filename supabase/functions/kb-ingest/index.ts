@@ -2,6 +2,7 @@
 // - "load":  takes the chunk bundle in the request body (or reads knowledge-chunks.json
 //            from the private Storage bucket kb-import) and upserts public.kb_sources + public.kb_chunks.
 // - "embed": fills in gte-small embeddings for the next batch of chunks that have none.
+// - "search": spot-checks search results for a question.
 // Protected by a one-time token set at deploy time (never committed).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -72,6 +73,14 @@ async function embed(batch: number) {
   return { embedded: rows?.length ?? 0, remaining: count };
 }
 
+// Spot-check search quality after an import (same call the mcp function makes).
+async function search(q: string) {
+  const vec = await model.run(q, { mean_pool: true, normalize: true });
+  const { data, error } = await db.rpc("search_knowledge", { query_text: q, query_embedding: JSON.stringify(vec), match_count: 6 });
+  if (error) throw new Error(`search failed: ${error.message}`);
+  return (data ?? []).map((d: any) => ({ title: d.title, location: d.location, score: d.score, start: d.content.slice(0, 160) }));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -81,6 +90,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     if (body.action === "load") return json(await load(body.bundle));
+    if (body.action === "search") return json(await search(String(body.q ?? "")));
     if (body.action === "embed") return json(await embed(Math.min(Math.max(Number(body.batch) || 10, 1), 50)));
     return json({ error: "unknown action" }, 400);
   } catch (e) {
