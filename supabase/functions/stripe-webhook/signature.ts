@@ -23,6 +23,9 @@ export async function verifyStripeSignature(
   const t = parts.find(([k]) => k === "t")?.[1];
   const sigs = parts.filter(([k]) => k === "v1").map(([, v]) => v);
   if (!t || !sigs.length) return "malformed Stripe-Signature header";
+  // A non-numeric t would make the age check below NaN, and NaN > 300 is false, so the
+  // replay window would silently not apply. Require a plain integer timestamp.
+  if (!/^\d{1,12}$/.test(t)) return "malformed Stripe-Signature header";
   if (Math.abs(nowSeconds - Number(t)) > TOLERANCE_SECONDS) return "timestamp outside tolerance";
   for (const secret of secrets) {
     const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

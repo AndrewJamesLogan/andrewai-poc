@@ -31,3 +31,8 @@ Deno.test("rejects missing header and missing secrets", async () => {
   eq(await verifyStripeSignature(body, `t=${now},v1=${good}`, [], now), "webhook secret not configured");
   eq(await verifyStripeSignature(body, "garbage", ["whsec_live"], now), "malformed Stripe-Signature header");
 });
+Deno.test("rejects a non-numeric timestamp instead of skipping the replay check", async () => {
+  const sig = await sign("whsec_live", NaN as unknown as number, body);
+  eq(await verifyStripeSignature(body, `t=NaN,v1=${sig}`, ["whsec_live"], now), "malformed Stripe-Signature header");
+  eq(await verifyStripeSignature(body, `t=${now}.5,v1=${good}`, ["whsec_live"], now), "malformed Stripe-Signature header");
+});
