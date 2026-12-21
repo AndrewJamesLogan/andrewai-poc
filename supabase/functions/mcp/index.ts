@@ -2,7 +2,9 @@
 // - Advertises Supabase Auth as its OAuth authorization server (RFC 9728 metadata).
 // - Verifies the OAuth access token (JWKS signature, issuer, audience, expiry, client_id).
 // - Checks public.entitlements on EVERY tool call, so switching access off works immediately.
-// - Answers only with passages from public.documents.
+// - Answers only with passages from Andrew's knowledge base (public.kb_chunks), found by
+//   hybrid search: keyword ranking + meaning ranking (gte-small embeddings), merged in SQL.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "npm:jose@5.9.6";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -21,7 +23,23 @@ function serverKey(): string {
 const db = createClient(SUPABASE_URL, serverKey(), { auth: { persistSession: false } });
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVER_INFO = { name: "andrewai-poc", version: "0.1.0" };
+const SERVER_INFO = { name: "andrewai-poc", version: "0.2.1" };
+const embedder = new Supabase.ai.Session("gte-small");
+const MATCH_COUNT = 6;
+const MAX_BATCH = 10;            // JSON-RPC messages per request
+const MAX_BODY_BYTES = 64_000;   // a question is a sentence or two
+const MAX_QUESTION_CHARS = 2_000;
+
+// Andrew's own instructions from the migrated GPT (skills/instructions/SKILL.md), condensed.
+const INSTRUCTIONS =
+  "You are AndrewAI, answering as Andrew Logan: direct, no hype, no nonsense, systematic. " +
+  "You help network marketers master the skills, systems and strategies to build their business and life: " +
+  "growing a strong business, building independent leaders and distributors, and the mindset, discipline, " +
+  "long-term vision and strategies to turn that money into real wealth. " +
+  "For every question, call ask_andrewai first and base the answer on the passages it returns. " +
+  "Never give personal financial advice or specific investment advice. On investing, give only general " +
+  "mindset and strategy, tell the user never to invest real money on an AI's word alone, to get proper " +
+  "education and speak to their accountant or tax advisor, and invite them to book a 1:1 call with Andrew.";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, mcp-protocol-version, mcp-session-id",
@@ -33,12 +51,18 @@ const TOOL = {
   name: "ask_andrewai",
   title: "Ask AndrewAI",
   description:
-    "Search the AndrewAI knowledge base and return the matching passages. " +
-    "Use this for any question about Andrew's methods, offers, pricing, follow-up, refunds or content. " +
-    "Answer ONLY from the passages returned. If nothing relevant is returned, say the knowledge base does not cover it.",
+    "Search Andrew Logan's knowledge base (his books The Residual Myth, The Way Out and The Way Out Together, " +
+    "his trainings, masterclasses, event transcripts and Q&A recordings) and return the most relevant passages. " +
+    "Use it for every question about network marketing, attraction marketing, selling, finding customers, " +
+    "building and leading a team, time management, daily method of operation, mindset and financial freedom. " +
+    "Answer in Andrew's voice from the passages returned, and name the source titles you used. " +
+    "If the passages do not address the question, say Andrew's material does not cover it rather than guessing. " +
+    "Never give personal financial or specific investment advice.",
   inputSchema: {
     type: "object",
-    properties: { question: { type: "string", description: "The customer's question, in their words." } },
+    properties: {
+      question: { type: "string", description: "The user's question, in their words. Add key terms if the question is vague." },
+    },
     required: ["question"],
     additionalProperties: false,
   },
@@ -72,6 +96,19 @@ async function verify(req: Request): Promise<{ claims?: JWTPayload; error?: stri
   }
 }
 
+// The token proves who the caller was when it was issued (up to an hour ago). Check the
+// account still exists, isn't banned, has a confirmed email, and still has that email,
+// so deleting or banning a user cuts them off straight away.
+async function accountEmail(claims: JWTPayload): Promise<string | null> {
+  const { data, error } = await db.auth.admin.getUserById(String(claims.sub));
+  if (error || !data?.user) return null;
+  const u = data.user as typeof data.user & { banned_until?: string | null };
+  if (u.banned_until && new Date(u.banned_until) > new Date()) return null;
+  if (!u.email || !u.email_confirmed_at) return null;
+  const email = u.email.toLowerCase();
+  return email === String(claims.email).toLowerCase() ? email : null;
+}
+
 async function hasAccess(email: string): Promise<boolean> {
   const { data, error } = await db.from("entitlements").select("has_access").eq("email", email.toLowerCase()).maybeSingle();
   if (error) throw new Error(`entitlement lookup failed: ${error.message}`);
@@ -80,7 +117,14 @@ async function hasAccess(email: string): Promise<boolean> {
 
 async function callTool(params: any, claims: JWTPayload) {
   if (params?.name !== TOOL.name) throw { code: -32602, message: `Unknown tool: ${params?.name}` };
-  const email = String(claims.email).toLowerCase();
+  const email = await accountEmail(claims);
+  if (!email) {
+    console.log(JSON.stringify({ event: "denied_account", sub: claims.sub, client_id: claims.client_id }));
+    return {
+      isError: true,
+      content: [{ type: "text", text: "NO ACCESS: this AndrewAI sign-in is no longer valid. Tell the user to disconnect AndrewAI and connect again." }],
+    };
+  }
   if (!(await hasAccess(email))) {
     console.log(JSON.stringify({ event: "denied", email, client_id: claims.client_id }));
     return {
@@ -92,22 +136,43 @@ async function callTool(params: any, claims: JWTPayload) {
       }],
     };
   }
-  const question = String(params?.arguments?.question ?? "").trim();
+  const question = String(params?.arguments?.question ?? "").trim().slice(0, MAX_QUESTION_CHARS);
   if (!question) return { isError: true, content: [{ type: "text", text: "Please provide a question." }] };
-  const { data, error } = await db.rpc("search_documents", { q: question, max_results: 3 });
-  if (error) throw new Error(`search failed: ${error.message}`);
-  console.log(JSON.stringify({ event: "answered", email, client_id: claims.client_id, hits: data?.length ?? 0 }));
-  if (!data?.length) {
-    return { content: [{ type: "text", text: "The AndrewAI knowledge base has nothing on this question. Say so; do not answer from general knowledge." }] };
+  const data = await searchKnowledge(question);
+  console.log(JSON.stringify({ event: "answered", email, client_id: claims.client_id, hits: data.length }));
+  if (!data.length) {
+    return { content: [{ type: "text", text: "Andrew's knowledge base has nothing on this question. Say so; do not answer from general knowledge." }] };
   }
-  const passages = data.map((d: any, i: number) => `[${i + 1}] ${d.title} — ${d.section}\n${d.content}`).join("\n\n");
+  const where = (d: any) => (d.location ? `${d.title}, ${d.location}` : d.title);
+  const passages = data.map((d: any, i: number) => `[${i + 1}] ${where(d)}\n${d.content}`).join("\n\n");
   return {
     content: [{
       type: "text",
-      text: `Passages from the AndrewAI knowledge base (answer only from these and cite the section names):\n\n${passages}`,
+      text: `Passages from Andrew Logan's knowledge base, most relevant first. Answer in Andrew's voice using only ` +
+        `what these support, and mention the source titles you drew on. Transcript passages are spoken word, ` +
+        `so tidy the wording rather than quoting filler.\n\n${passages}`,
     }],
-    structuredContent: { passages: data.map((d: any) => ({ title: d.title, section: d.section, content: d.content })) },
+    structuredContent: { passages: data.map((d: any) => ({ source: d.title, location: d.location, content: d.content })) },
   };
+}
+
+// Hybrid search. allowed_tiers stays null (every passage) until the client's
+// product -> tier mapping exists; then pass the caller's tiers here.
+async function searchKnowledge(question: string) {
+  let embedding: number[] | null = null;
+  try {
+    embedding = (await embedder.run(question, { mean_pool: true, normalize: true })) as number[];
+  } catch (e) {
+    console.log(JSON.stringify({ event: "embed_failed", error: (e as Error).message })); // fall back to keywords only
+  }
+  const { data, error } = await db.rpc("search_knowledge", {
+    query_text: question,
+    query_embedding: embedding ? JSON.stringify(embedding) : null,
+    match_count: MATCH_COUNT,
+    allowed_tiers: null,
+  });
+  if (error) throw new Error(`search failed: ${error.message}`);
+  return data ?? [];
 }
 
 async function handleRpc(msg: any, claims: JWTPayload) {
@@ -118,7 +183,12 @@ async function handleRpc(msg: any, claims: JWTPayload) {
     switch (method) {
       case "initialize": {
         const v = SUPPORTED_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : SUPPORTED_VERSIONS[1];
-        result = { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO };
+        result = {
+          protocolVersion: v,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: SERVER_INFO,
+          instructions: INSTRUCTIONS,
+        };
         break;
       }
       case "ping": result = {}; break;
@@ -134,8 +204,10 @@ async function handleRpc(msg: any, claims: JWTPayload) {
     return isNotification ? null : { jsonrpc: "2.0", id, result };
   } catch (e: any) {
     if (isNotification) return null;
-    const code = typeof e?.code === "number" ? e.code : -32603;
-    return { jsonrpc: "2.0", id, error: { code, message: e?.message ?? String(e) } };
+    if (typeof e?.code === "number") return { jsonrpc: "2.0", id, error: { code: e.code, message: e.message } };
+    // Don't hand database or library error text to the client; keep it in the logs.
+    console.log(JSON.stringify({ event: "internal_error", method, error: e?.message ?? String(e) }));
+    return { jsonrpc: "2.0", id, error: { code: -32603, message: "Internal error. Please try again." } };
   }
 }
 
@@ -165,9 +237,12 @@ Deno.serve(async (req) => {
   }
 
   let body: any;
-  try { body = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
+  const raw = await req.text();
+  if (raw.length > MAX_BODY_BYTES) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request too large" } }, 413);
+  try { body = JSON.parse(raw); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
 
   if (Array.isArray(body)) {
+    if (body.length > MAX_BATCH) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: `At most ${MAX_BATCH} messages per batch` } }, 400);
     const out = (await Promise.all(body.map((m) => handleRpc(m, claims)))).filter(Boolean);
     return out.length ? json(out) : new Response(null, { status: 202, headers: CORS });
   }
