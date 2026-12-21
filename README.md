@@ -28,6 +28,11 @@ and that the MCP server answers only customers marked as having access.
 - Tests: `supabase/tests/stripe_pipeline_test.sql` (SQL editor; rolls itself back) and
   `deno test supabase/functions/stripe-webhook/signature_test.ts`.
 
+ClickFunnels (seen 2026-12-21) sends bare PaymentIntents, API version 2018-09-24, with no Stripe
+price/product: the product is only named in `metadata.products` (e.g. "Andrew AI"). Those names are
+stored lowercased in `purchases.product_names` and matched by `offers.match_type = 'product_name'`.
+"andrew ai" is mapped to `standard`; "The Way Out" and "Fast Start to Freedom Upgrade" grant nothing.
+
 Map a product to access:
 
     insert into public.offers (match_type, match_value, tier, label) values ('price', 'price_123', 'standard', 'AndrewAI monthly');
