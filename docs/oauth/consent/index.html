@@ -2,140 +2,178 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in to AndrewAI</title>
-<style>
-  :root { color-scheme: light dark; --accent: #2f6fed; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 16px; background: Canvas; color: CanvasText; }
-  main { width: 100%; max-width: 380px; }
-  h1 { font-size: 1.4rem; margin: 0 0 4px; }
-  p.sub { margin: 0 0 20px; opacity: .75; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
-  input { width: 100%; font-size: 1.1rem; padding: 12px; border: 1px solid #8888; border-radius: 8px; background: transparent; color: inherit; }
-  input.code { letter-spacing: .3em; text-align: center; }
-  button { width: 100%; margin-top: 12px; padding: 12px; font-size: 1rem; font-weight: 600; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
-  button.secondary { background: transparent; color: inherit; border: 1px solid #8888; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .msg { margin-top: 14px; font-size: .95rem; }
-  .err { color: #d33; }
-  .card { border: 1px solid #8884; border-radius: 10px; padding: 14px; margin-bottom: 8px; }
-  .hidden { display: none; }
-  .link { background: none; border: 0; color: var(--accent); padding: 0; width: auto; margin-top: 10px; font-weight: 500; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://dnkucyqrymjhmxcccvyg.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f7fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1222" media="(prefers-color-scheme: dark)">
+<title>Sign in · AndrewAI</title>
+<link rel="icon" type="image/png" href="../../assets/favicon-64.png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../../assets/andrewai.css">
+<link rel="modulepreload" href="../../assets/supabase-2.120.1.js">
+<script type="module" src="../../assets/consent.js"></script>
 </head>
 <body>
-<main>
-  <h1>AndrewAI</h1>
-  <p class="sub" id="sub">Sign in to connect AndrewAI to ChatGPT.</p>
+<div class="shell">
+  <header class="brand">
+    <div class="brand-mark"><img src="../../assets/andrewai.webp" alt="" width="112" height="112"></div>
+    <p class="brand-name">Andrew<span>AI</span></p>
+    <p class="brand-tag">Your 24/7 AI mentor for building your dream life through network marketing</p>
+  </header>
 
-  <section id="step-email" class="hidden">
-    <form id="form-email">
-      <label for="email">Email you bought AndrewAI with</label>
-      <input id="email" type="email" autocomplete="email" inputmode="email" required>
-      <button type="submit">Email me a code</button>
-    </form>
-  </section>
+  <main class="card" aria-live="polite">
+    <!-- Loading -->
+    <section class="step center" id="step-loading">
+      <div class="spinner lg" role="status" aria-label="Loading"></div>
+      <p class="muted" id="loading-text">One moment…</p>
+    </section>
 
-  <section id="step-code" class="hidden">
-    <form id="form-code">
-      <label for="code">We emailed a sign-in link to <span id="sent-to"></span>. Click it to continue (or enter a code here if the email has one).</label>
-      <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
-      <button type="submit">Sign in</button>
-    </form>
-    <button class="link" id="restart">Use a different email</button>
-  </section>
+    <!-- 1. Email -->
+    <section class="step" id="step-email" hidden>
+      <h1>Sign in to connect</h1>
+      <p class="lead">Use the email address you bought AndrewAI with. We'll send you a secure sign-in <span data-method-word>link</span>. No password needed.</p>
+      <form id="form-email" novalidate>
+        <label for="email">Email address</label>
+        <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email"
+               autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@example.com" required>
+        <button class="btn" type="submit" id="btn-send"><span>Email me a sign-in <span data-method-word>link</span></span></button>
+      </form>
+      <div class="notice err" id="email-error" role="alert" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
+        <p></p>
+      </div>
+    </section>
 
-  <section id="step-consent" class="hidden">
-    <div class="card">
-      <strong id="client-name">ChatGPT</strong> wants to use AndrewAI as
-      <strong id="user-email"></strong>.
-      <div id="scopes" style="margin-top:6px;opacity:.75;font-size:.9rem"></div>
-    </div>
-    <button id="approve">Allow</button>
-    <button id="deny" class="secondary">Cancel</button>
-    <button class="link" id="switch">Not you? Sign in with another email</button>
-  </section>
+    <!-- 2. Check inbox -->
+    <section class="step" id="step-check" hidden>
+      <div class="icon-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/></svg>
+      </div>
+      <h1 class="center">Check your email</h1>
+      <p class="lead center" id="check-lead">We sent a sign-in link to <strong id="sent-to"></strong>.</p>
 
-  <div id="msg" class="msg"></div>
-</main>
+      <form id="form-code" novalidate hidden>
+        <label for="code">Enter the code from the email</label>
+        <input class="input code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]*" maxlength="10" placeholder="••••••" required>
+        <button class="btn" type="submit" id="btn-verify"><span>Continue</span></button>
+      </form>
 
-<script type="module">
-  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
+      <div class="notice" id="link-instructions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        <div>
+          <p><strong>Tap the link in the email</strong> to finish connecting.</p>
+          <p class="muted">Opened it in a different browser or device? That's fine. Finish there and you'll be taken back to ChatGPT.</p>
+        </div>
+      </div>
 
-  const SUPABASE_URL = "https://dnkucyqrymjhmxcccvyg.supabase.co";
-  const PUBLISHABLE_KEY = "sb_publishable_TCuWTVpZ-WfVcR4lapi7BA_2YHji0C0";
-  const supabase = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "implicit" } });
+      <div class="notice ok" id="check-status" role="status" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        <p></p>
+      </div>
 
-  const $ = (id) => document.getElementById(id);
-  const authorizationId = new URLSearchParams(location.search).get("authorization_id");
-  const show = (step) => ["step-email", "step-code", "step-consent"].forEach((s) => $(s).classList.toggle("hidden", s !== step));
-  const say = (text, isErr = false) => { $("msg").textContent = text || ""; $("msg").className = "msg" + (isErr ? " err" : ""); };
-  const busy = (form, on) => form.querySelectorAll("button").forEach((b) => (b.disabled = on));
+      <div class="notice err" id="code-error" role="alert" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
+        <p></p>
+      </div>
 
-  async function start() {
-    if (!authorizationId) {
-      say("This page is opened by ChatGPT when you connect AndrewAI. Start from ChatGPT.", true);
-      return;
-    }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return show("step-email");
-    await loadConsent(user);
-  }
+      <ul class="tips">
+        <li><span>It comes from <b id="sender-name">Supabase Auth</b> and usually arrives within a minute.</span></li>
+        <li><span>Not there? Check your spam, junk or promotions folder.</span></li>
+      </ul>
 
-  async function loadConsent(user) {
-    say("");
-    const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
-    if (error) { show(null); return say(`This sign-in link has expired or is invalid. Go back to ChatGPT and try connecting again. (${error.message})`, true); }
-    if (!data.authorization_id && data.redirect_url) { say("Already approved, returning to ChatGPT..."); return location.assign(data.redirect_url); }
-    $("client-name").textContent = data.client?.name || data.client?.client_name || "An app";
-    $("user-email").textContent = user.email;
-    $("scopes").textContent = data.scope ? `Shares: ${data.scope.split(" ").join(", ")}` : "";
-    show("step-consent");
-  }
+      <div class="actions">
+        <button class="link-btn" type="button" id="btn-resend">Resend email</button>
+        <button class="link-btn" type="button" id="btn-change-email">Use a different email</button>
+      </div>
+    </section>
 
-  $("form-email").addEventListener("submit", async (e) => {
-    e.preventDefault(); busy(e.target, true); say("");
-    const email = $("email").value.trim().toLowerCase();
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.href } });
-    busy(e.target, false);
-    if (error) return say(error.message, true);
-    $("sent-to").textContent = email; show("step-code"); $("code").focus();
-    say("Check your inbox (and spam). Check your inbox (and spam) and click the sign-in link. Open it in this same browser.");
-  });
+    <!-- 3. Consent -->
+    <section class="step" id="step-consent" hidden>
+      <div class="connect-visual" aria-hidden="true">
+        <div class="node client" id="client-initial">C</div>
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="node"><img src="../../assets/andrewai.webp" alt=""></div>
+      </div>
+      <h1 class="center">Connect AndrewAI to <span id="client-name">ChatGPT</span></h1>
+      <p class="lead center">Approve this once and you can ask AndrewAI questions right inside <span data-client-name>ChatGPT</span>.</p>
 
-  $("form-code").addEventListener("submit", async (e) => {
-    e.preventDefault(); busy(e.target, true); say("");
-    const email = $("sent-to").textContent;
-    const { data, error } = await supabase.auth.verifyOtp({ email, token: $("code").value.trim(), type: "email" });
-    busy(e.target, false);
-    if (error) return say(error.message, true);
-    await loadConsent(data.user);
-  });
+      <div class="chip">
+        <div class="avatar" id="user-initial" aria-hidden="true">A</div>
+        <div class="who"><small>Signed in as</small><span id="user-email"></span></div>
+        <button class="link-btn" type="button" id="btn-switch">Switch</button>
+      </div>
 
-  $("restart").addEventListener("click", () => { show("step-email"); say(""); });
-  $("switch").addEventListener("click", async () => { await supabase.auth.signOut(); show("step-email"); say(""); });
+      <p class="perm-title"><span data-client-name>ChatGPT</span> will be able to</p>
+      <ul class="perms">
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <div><b>Ask AndrewAI your questions</b><span>Answers come from Andrew's books, trainings and Q&amp;A sessions.</span></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <div><b>See your email address</b><span>So AndrewAI can check your membership. Nothing else from your account is shared.</span></div>
+        </li>
+      </ul>
 
-  $("approve").addEventListener("click", async () => {
-    $("approve").disabled = $("deny").disabled = true; say("Connecting...");
-    const { error } = await supabase.auth.oauth.approveAuthorization(authorizationId); // redirects back to ChatGPT
-    if (error) { $("approve").disabled = $("deny").disabled = false; say(error.message, true); }
-  });
-  $("deny").addEventListener("click", async () => {
-    $("approve").disabled = $("deny").disabled = true;
-    const { error } = await supabase.auth.oauth.denyAuthorization(authorizationId);
-    if (error) say(error.message, true);
-  });
+      <div class="notice warn" id="no-membership" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 4h.01"/></svg>
+        <div>
+          <p><strong>We can't find an AndrewAI membership for this email.</strong></p>
+          <p>If you bought with a different email, tap <b>Switch</b> and use that one. You can still connect, but AndrewAI won't answer until a membership is active.</p>
+        </div>
+      </div>
 
-  // Magic-link sign-in: the link returns here (same authorization_id) already signed in,
-  // or signs in another tab of this browser, which this tab hears about.
-  supabase.auth.onAuthStateChange((event, session) => {
-    if (event === "SIGNED_IN" && session?.user && authorizationId && !$("step-code").classList.contains("hidden")) {
-      setTimeout(() => loadConsent(session.user), 0);
-    }
-  });
+      <div class="notice err" id="untrusted-client" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 4h.01"/></svg>
+        <div>
+          <p><strong>Check this request.</strong> It will send you to <b id="untrusted-host"></b>, which isn't ChatGPT or Claude.</p>
+          <p>Only allow it if you started this connection yourself and recognise that site.</p>
+        </div>
+      </div>
 
-  start().catch((e) => say(String(e?.message || e), true));
-</script>
+      <div class="btn-row">
+        <button class="btn" type="button" id="btn-allow"><span>Allow</span></button>
+        <button class="btn secondary" type="button" id="btn-deny">Cancel</button>
+      </div>
+      <p class="return-to" id="return-to" hidden>You'll go back to <b id="return-host"></b></p>
+      <div class="notice err" id="consent-error" role="alert" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
+        <p></p>
+      </div>
+    </section>
+
+    <!-- 4. Done / redirecting -->
+    <section class="step center" id="step-done" hidden>
+      <div class="icon-badge ok" id="done-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </div>
+      <h1 id="done-title">You're connected</h1>
+      <p class="lead" id="done-text">Taking you back to ChatGPT…</p>
+      <a class="btn" id="done-continue" href="#" hidden>Continue</a>
+    </section>
+
+    <!-- 5. Problem -->
+    <section class="step center" id="step-error" hidden>
+      <div class="icon-badge err">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7.5v5.5m0 3.5h.01"/></svg>
+      </div>
+      <h1 id="error-title">This link has expired</h1>
+      <p class="lead" id="error-text">Go back to ChatGPT and connect AndrewAI again. It only takes a moment.</p>
+      <p class="muted" id="error-detail" hidden></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <nav id="foot-links" hidden></nav>
+    <span class="secure">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
+      Secure sign-in · © Andrew Logan
+    </span>
+  </footer>
+</div>
 </body>
 </html>
