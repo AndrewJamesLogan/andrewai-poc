@@ -33,9 +33,14 @@ price/product: the product is only named in `metadata.products` (e.g. "Andrew AI
 stored lowercased in `purchases.product_names` and matched by `offers.match_type = 'product_name'`.
 "andrew ai" is mapped to `standard`; "The Way Out" and "Fast Start to Freedom Upgrade" grant nothing.
 
+Lifetime vs monthly: `offers.access_days` null = lifetime. A monthly offer billed by ClickFunnels
+(VIP mentorship) gets `access_days = 35`: each payment unlocks 35 days, each renewal adds a new
+purchase. `entitlements.access_until` shows when it lapses (null = lifetime). pg_cron job
+`refresh-entitlements-hourly` switches lapsed access off.
+
 Map a product to access:
 
-    insert into public.offers (match_type, match_value, tier, label) values ('price', 'price_123', 'standard', 'AndrewAI monthly');
+    insert into public.offers (match_type, match_value, tier, label, access_days) values ('product_name', 'vip mentorship', 'standard', 'VIP monthly', 35);
     select public.refresh_all_entitlements();
 
 ## Manual access switch (SQL editor)
