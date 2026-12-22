@@ -45,6 +45,26 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
         <p></p>
       </div>
+      <div class="actions"><button class="link-btn" type="button" id="btn-use-password">Use a password instead</button></div>
+    </section>
+
+    <!-- 1b. Password (accounts we set up with one, e.g. OpenAI's app reviewers, who can't receive our emails) -->
+    <section class="step" id="step-password" hidden>
+      <h1>Sign in with a password</h1>
+      <p class="lead">Only for accounts that were given a password. Everyone else can sign in with an email <span data-method-word>link</span>.</p>
+      <form id="form-password" novalidate>
+        <label for="pw-email">Email address</label>
+        <input class="input" id="pw-email" name="email" type="email" autocomplete="username" inputmode="email"
+               autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <label for="password" class="next">Password</label>
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="btn" type="submit" id="btn-password"><span>Sign in</span></button>
+      </form>
+      <div class="notice err" id="password-error" role="alert" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
+        <p></p>
+      </div>
+      <div class="actions"><button class="link-btn" type="button" id="btn-use-email">Use an email <span data-method-word>link</span> instead</button></div>
     </section>
 
     <!-- 2. Check inbox -->
@@ -123,7 +143,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 4h.01"/></svg>
         <div>
           <p><strong>We can't find an AndrewAI membership for this email.</strong></p>
-          <p>If you bought with a different email, tap <b>Switch</b> and use that one. You can still connect, but AndrewAI won't answer until a membership is active.</p>
+          <p>If your membership is under a different email, tap <b>Switch</b> and use that one. You can still connect, but AndrewAI won't answer until a membership is active.</p>
         </div>
       </div>
 

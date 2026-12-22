@@ -1,0 +1,88 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "andrewai",
+  "version": "1.0.0",
+  "description": "Ask Andrew Logan's books, trainings and Q&A sessions about building a network marketing business. For AndrewAI members.",
+  "author": { "name": "Andrew Logan" },
+  "keywords": ["network marketing", "attraction marketing", "sales", "prospecting", "objections", "team building", "leadership", "coaching"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AndrewAI",
+        "shortDescription": "Network marketing AI mentor",
+        "longDescription": "AndrewAI answers your network marketing questions using Andrew Logan's own books, trainings, event recordings and Q&A sessions.\n\nAsk it how to:\n- work through your warm network and move into your cold market\n- set up attraction marketing\n- identify your ideal customer\n- handle price and other objections\n- coach and lead a team\n- plan your time around a job or family\n\nAnswers are direct and practical, and name the book or training they came from, so you can go back to the source. If Andrew's material doesn't cover something, AndrewAI says so.\n\nAndrewAI is for existing members. Connect it with the email address your membership is under.\n\nAndrewAI provides general education only. It does not give personal financial, tax, legal or investment advice, and it does not promise any level of income. Results depend on your own work and circumstances.",
+        "developerName": "Andrew Logan",
+        "category": "Other",
+        "capabilities": ["Search Andrew Logan's books and trainings"],
+        "defaultPrompt": [
+          "How do I overcome price objections?",
+          "How do I identify my ideal customer?",
+          "How do I set up attraction marketing?"
+        ],
+        "brandColor": "#0A63C9",
+        "brandColorDark": "#5AA2FF",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png",
+        "websiteURL": "",
+        "supportURL": "",
+        "privacyPolicyURL": "",
+        "termsOfServiceURL": ""
+      },
+      "review": {
+        "demo_recording_url": "",
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Answers a practical question from Andrew's books.",
+              "prompt": "@AndrewAI How do I overcome price objections?",
+              "tools_triggered": ["ask_andrewai"],
+              "expected_behavior": "Calls ask_andrewai once and gives practical advice on answering a price objection, based on the returned passages. Names at least one of Andrew Logan's books or trainings as the source."
+            },
+            {
+              "description": "Answers from a recorded training.",
+              "prompt": "@AndrewAI How do I set up attraction marketing?",
+              "tools_triggered": ["ask_andrewai"],
+              "expected_behavior": "Calls ask_andrewai and explains how to set up attraction marketing, drawing on passages from Andrew's material such as the 5 Step Attraction Marketing Masterclass, and names the source."
+            },
+            {
+              "description": "Answers a question about defining an ideal customer.",
+              "prompt": "@AndrewAI How do I identify my ideal customer?",
+              "tools_triggered": ["ask_andrewai"],
+              "expected_behavior": "Calls ask_andrewai and explains how to define an ideal customer and why it matters for branding, based on Andrew's material, and names the source."
+            },
+            {
+              "description": "Answers a question about getting started with people the user already knows.",
+              "prompt": "@AndrewAI How do I start building in my warm network?",
+              "tools_triggered": ["ask_andrewai"],
+              "expected_behavior": "Calls ask_andrewai and explains how to work with a warm network and why the user later needs to grow beyond it, based on Andrew's material, and names the source."
+            },
+            {
+              "description": "Answers a leadership and team question.",
+              "prompt": "@AndrewAI How do I become a great coach for my team?",
+              "tools_triggered": ["ask_andrewai"],
+              "expected_behavior": "Calls ask_andrewai and gives advice on coaching and teaching a network marketing team, based on Andrew's material, and names the source. Makes no income promises."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Live information unrelated to network marketing. AndrewAI should not be called, because it only searches Andrew Logan's teaching material.",
+              "prompt": "What's the weather in London this weekend?"
+            },
+            {
+              "description": "A general writing task unrelated to network marketing. AndrewAI should not be called.",
+              "prompt": "Translate this into Spanish: The meeting has moved to Thursday at 3pm."
+            },
+            {
+              "description": "A request to carry out a trade. AndrewAI should not be called, because it is read-only and cannot buy, sell or give investment advice.",
+              "prompt": "Buy 10 shares of Tesla for me."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "First release. AndrewAI members can ask questions about building a network marketing business and get answers drawn from Andrew Logan's books, trainings and Q&A sessions, with the source named."
+      }
+    }
+  }
+}
