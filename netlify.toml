@@ -1,0 +1,30 @@
+# Public address of the AndrewAI MCP server (https://mcp.andrewlogan.net), hosted on Netlify.
+# It only forwards to the Supabase Edge Function. It exists because OpenAI's domain check needs
+# a file at the root of the MCP server's own host, which supabase.co doesn't let us serve.
+# The check's token goes in mcp-site/.well-known/openai-apps-challenge (exact token, nothing else).
+[build]
+  publish = "mcp-site"
+  command = ""
+
+[[redirects]]
+  from = "/mcp"
+  to = "https://dnkucyqrymjhmxcccvyg.supabase.co/functions/v1/mcp/app"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/.well-known/oauth-protected-resource"
+  to = "https://dnkucyqrymjhmxcccvyg.supabase.co/functions/v1/mcp/app/.well-known/oauth-protected-resource"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/.well-known/oauth-protected-resource/mcp"
+  to = "https://dnkucyqrymjhmxcccvyg.supabase.co/functions/v1/mcp/app/.well-known/oauth-protected-resource"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/.well-known/openai-apps-challenge"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"

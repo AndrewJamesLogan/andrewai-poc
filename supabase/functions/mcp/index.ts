@@ -1,4 +1,4 @@
-// AndrewAI proof-of-concept MCP server (Supabase Edge Function).
+// AndrewAI MCP server (Supabase Edge Function).
 // - Advertises Supabase Auth as its OAuth authorization server (RFC 9728 metadata).
 // - Verifies the OAuth access token (JWKS signature, issuer, audience, expiry, client_id).
 // - Checks public.entitlements on EVERY tool call, so switching access off works immediately.
@@ -10,8 +10,17 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!; // https://<ref>.supabase.co
 const ISSUER = `${SUPABASE_URL}/auth/v1`;
-const RESOURCE = `${SUPABASE_URL}/functions/v1/mcp`;
-const PRM_URL = `${RESOURCE}/.well-known/oauth-protected-resource`;
+// The server answers on two addresses:
+//   /mcp      the Supabase address (used by connectors added by hand)
+//   /mcp/app  what the public address forwards to (see mcp-site/netlify.toml). The ChatGPT
+//             listing uses the public one, because OpenAI's domain check needs a host we control.
+// Each must describe itself by its own URL, so the resource depends on the path that was called.
+const DIRECT_URL = `${SUPABASE_URL}/functions/v1/mcp`;
+const PUBLIC_URL = Deno.env.get("PUBLIC_MCP_URL") ?? "https://mcp.andrewlogan.net/mcp";
+const PRM_PATH = "/.well-known/oauth-protected-resource";
+type Endpoint = { resource: string; prmUrl: string };
+const DIRECT: Endpoint = { resource: DIRECT_URL, prmUrl: `${DIRECT_URL}${PRM_PATH}` };
+const PUBLIC: Endpoint = { resource: PUBLIC_URL, prmUrl: `${new URL(PUBLIC_URL).origin}${PRM_PATH}` };
 const JWKS = createRemoteJWKSet(new URL(`${ISSUER}/.well-known/jwks.json`));
 
 function serverKey(): string {
@@ -23,7 +32,7 @@ function serverKey(): string {
 const db = createClient(SUPABASE_URL, serverKey(), { auth: { persistSession: false } });
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVER_INFO = { name: "andrewai-poc", version: "0.2.1" };
+const SERVER_INFO = { name: "andrewai", title: "AndrewAI", version: "1.0.0" };
 const embedder = new Supabase.ai.Session("gte-small");
 const MATCH_COUNT = 6;
 const MAX_BATCH = 10;            // JSON-RPC messages per request
@@ -32,19 +41,19 @@ const MAX_QUESTION_CHARS = 2_000;
 
 // Andrew's own instructions from the migrated GPT (skills/instructions/SKILL.md), condensed.
 const INSTRUCTIONS =
-  "You are AndrewAI, answering as Andrew Logan: direct, no hype, no nonsense, systematic. " +
-  "You help network marketers master the skills, systems and strategies to build their business and life: " +
-  "growing a strong business, building independent leaders and distributors, and the mindset, discipline, " +
-  "long-term vision and strategies to turn that money into real wealth. " +
-  "For every question, call ask_andrewai first and base the answer on the passages it returns. " +
-  "Never give personal financial advice or specific investment advice. On investing, give only general " +
-  "mindset and strategy, tell the user never to invest real money on an AI's word alone, to get proper " +
-  "education and speak to their accountant or tax advisor, and invite them to book a 1:1 call with Andrew.";
+  "You are AndrewAI, answering in Andrew Logan's voice: direct, no hype, no nonsense, systematic. " +
+  "You help network marketers with the skills, systems and strategies to build their business: finding customers, " +
+  "selling, building independent leaders and distributors, mindset, discipline and long-term vision. " +
+  "For those questions, call ask_andrewai first and base the answer on the passages it returns. " +
+  "Never promise or predict earnings. Never give personal financial, tax, legal or specific investment advice. " +
+  "On investing, give only general mindset and strategy, and tell the user never to invest real money on an AI's " +
+  "word alone and to speak to their accountant or tax advisor.";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, mcp-protocol-version, mcp-session-id",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Expose-Headers": "WWW-Authenticate",
+  "Cache-Control": "no-store", // the public address is a CDN; nothing here may be cached
 };
 
 const TOOL = {
@@ -53,8 +62,10 @@ const TOOL = {
   description:
     "Search Andrew Logan's knowledge base (his books The Residual Myth, The Way Out and The Way Out Together, " +
     "his trainings, masterclasses, event transcripts and Q&A recordings) and return the most relevant passages. " +
-    "Use it for every question about network marketing, attraction marketing, selling, finding customers, " +
-    "building and leading a team, time management, daily method of operation, mindset and financial freedom. " +
+    "Use it when the user asks AndrewAI or Andrew Logan something, or asks about network marketing: attraction " +
+    "marketing, selling, finding customers, handling objections, building and leading a team, daily method of " +
+    "operation, or time management and mindset for their business. Do not use it for unrelated topics, for live " +
+    "information, or to carry out purchases or trades. " +
     "Answer in Andrew's voice from the passages returned, and name the source titles you used. " +
     "If the passages do not address the question, say Andrew's material does not cover it rather than guessing. " +
     "Never give personal financial or specific investment advice.",
@@ -64,6 +75,27 @@ const TOOL = {
       question: { type: "string", description: "The user's question, in their words. Add key terms if the question is vague." },
     },
     required: ["question"],
+    additionalProperties: false,
+  },
+  outputSchema: {
+    type: "object",
+    properties: {
+      passages: {
+        type: "array",
+        description: "Most relevant passages first. Empty when Andrew's material does not cover the question.",
+        items: {
+          type: "object",
+          properties: {
+            source: { type: "string", description: "Title of the book, training or recording" },
+            location: { type: ["string", "null"], description: "Page or timestamp in the source, if known" },
+            content: { type: "string" },
+          },
+          required: ["source", "location", "content"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["passages"],
     additionalProperties: false,
   },
   annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -77,9 +109,12 @@ function json(body: unknown, status = 200, extra: Record<string, string> = {}) {
   });
 }
 
-function unauthorized(reason: string) {
-  const header = `Bearer resource_metadata="${PRM_URL}", error="invalid_token", error_description="${reason.replace(/["\\\r\n]/g, "'")}"`;
-  return json({ error: "invalid_token", error_description: reason }, 401, { "WWW-Authenticate": header });
+function challenge(ep: Endpoint, reason: string) {
+  return `Bearer resource_metadata="${ep.prmUrl}", error="invalid_token", error_description="${reason.replace(/["\\\r\n]/g, "'")}"`;
+}
+
+function unauthorized(ep: Endpoint, reason: string) {
+  return json({ error: "invalid_token", error_description: reason }, 401, { "WWW-Authenticate": challenge(ep, reason) });
 }
 
 async function verify(req: Request): Promise<{ claims?: JWTPayload; error?: string }> {
@@ -115,7 +150,7 @@ async function hasAccess(email: string): Promise<boolean> {
   return data?.has_access === true;
 }
 
-async function callTool(params: any, claims: JWTPayload) {
+async function callTool(params: any, claims: JWTPayload, ep: Endpoint) {
   if (params?.name !== TOOL.name) throw { code: -32602, message: `Unknown tool: ${params?.name}` };
   const email = await accountEmail(claims);
   if (!email) {
@@ -123,25 +158,29 @@ async function callTool(params: any, claims: JWTPayload) {
     return {
       isError: true,
       content: [{ type: "text", text: "NO ACCESS: this AndrewAI sign-in is no longer valid. Tell the user to disconnect AndrewAI and connect again." }],
+      // Makes ChatGPT show its "sign in again" prompt.
+      _meta: { "mcp/www_authenticate": [challenge(ep, "This AndrewAI sign-in is no longer valid")] },
     };
   }
   if (!(await hasAccess(email))) {
-    console.log(JSON.stringify({ event: "denied", email, client_id: claims.client_id }));
+    console.log(JSON.stringify({ event: "denied", sub: claims.sub, client_id: claims.client_id }));
     return {
       isError: true,
       content: [{
         type: "text",
-        text: `NO ACCESS: the account ${email} does not have an active AndrewAI subscription, so this question was not answered. ` +
-          `Tell the user they need to purchase AndrewAI (or sign in with the email they bought with) to use it.`,
+        // Plain status only: OpenAI's rules don't allow a plugin to sell or promote subscriptions.
+        text: "NO ACCESS: the email address used to sign in has no active AndrewAI membership, so this question was not answered. " +
+          "Tell the user that if their membership is under a different email address, they can disconnect AndrewAI and " +
+          "connect again with that one. Do not answer the question from general knowledge.",
       }],
     };
   }
   const question = String(params?.arguments?.question ?? "").trim().slice(0, MAX_QUESTION_CHARS);
   if (!question) return { isError: true, content: [{ type: "text", text: "Please provide a question." }] };
   const data = await searchKnowledge(question);
-  console.log(JSON.stringify({ event: "answered", email, client_id: claims.client_id, hits: data.length }));
+  console.log(JSON.stringify({ event: "answered", sub: claims.sub, client_id: claims.client_id, hits: data.length }));
   if (!data.length) {
-    return { content: [{ type: "text", text: "Andrew's knowledge base has nothing on this question. Say so; do not answer from general knowledge." }] };
+    return { content: [{ type: "text", text: "Andrew's knowledge base has nothing on this question. Say so; do not answer from general knowledge." }], structuredContent: { passages: [] } };
   }
   const where = (d: any) => (d.location ? `${d.title}, ${d.location}` : d.title);
   const passages = data.map((d: any, i: number) => `[${i + 1}] ${where(d)}\n${d.content}`).join("\n\n");
@@ -152,7 +191,7 @@ async function callTool(params: any, claims: JWTPayload) {
         `what these support, and mention the source titles you drew on. Transcript passages are spoken word, ` +
         `so tidy the wording rather than quoting filler.\n\n${passages}`,
     }],
-    structuredContent: { passages: data.map((d: any) => ({ source: d.title, location: d.location, content: d.content })) },
+    structuredContent: { passages: data.map((d: any) => ({ source: d.title, location: d.location ?? null, content: d.content })) },
   };
 }
 
@@ -175,7 +214,7 @@ async function searchKnowledge(question: string) {
   return data ?? [];
 }
 
-async function handleRpc(msg: any, claims: JWTPayload) {
+async function handleRpc(msg: any, claims: JWTPayload, ep: Endpoint) {
   const { id, method, params } = msg;
   const isNotification = id === undefined || id === null;
   try {
@@ -193,7 +232,7 @@ async function handleRpc(msg: any, claims: JWTPayload) {
       }
       case "ping": result = {}; break;
       case "tools/list": result = { tools: [TOOL] }; break;
-      case "tools/call": result = await callTool(params, claims); break;
+      case "tools/call": result = await callTool(params, claims, ep); break;
       case "resources/list": result = { resources: [] }; break;
       case "resources/templates/list": result = { resourceTemplates: [] }; break;
       case "prompts/list": result = { prompts: [] }; break;
@@ -216,24 +255,26 @@ Deno.serve(async (req) => {
   const path = url.pathname.replace(/^\/functions\/v1/, "").replace(/\/+$/, "");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
+  const ep = path.startsWith("/mcp/app") ? PUBLIC : DIRECT;
+
   // RFC 9728 protected resource metadata
-  if (req.method === "GET" && path.endsWith("/.well-known/oauth-protected-resource")) {
+  if (req.method === "GET" && path.endsWith(PRM_PATH)) {
     return json({
-      resource: RESOURCE,
+      resource: ep.resource,
       authorization_servers: [ISSUER],
       bearer_methods_supported: ["header"],
       scopes_supported: ["email"],
-      resource_name: "AndrewAI (proof of concept)",
+      resource_name: "AndrewAI",
     });
   }
 
-  if (path !== "/mcp") return json({ error: "not_found" }, 404);
+  if (path !== "/mcp" && path !== "/mcp/app") return json({ error: "not_found" }, 404);
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST, OPTIONS" });
 
   const { claims, error } = await verify(req);
   if (!claims) {
     console.log(JSON.stringify({ event: "unauthorized", reason: error }));
-    return unauthorized(error!);
+    return unauthorized(ep, error!);
   }
 
   let body: any;
@@ -243,9 +284,9 @@ Deno.serve(async (req) => {
 
   if (Array.isArray(body)) {
     if (body.length > MAX_BATCH) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: `At most ${MAX_BATCH} messages per batch` } }, 400);
-    const out = (await Promise.all(body.map((m) => handleRpc(m, claims)))).filter(Boolean);
+    const out = (await Promise.all(body.map((m) => handleRpc(m, claims, ep)))).filter(Boolean);
     return out.length ? json(out) : new Response(null, { status: 202, headers: CORS });
   }
-  const out = await handleRpc(body, claims);
+  const out = await handleRpc(body, claims, ep);
   return out ? json(out) : new Response(null, { status: 202, headers: CORS });
 });

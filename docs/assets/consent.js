@@ -94,6 +94,34 @@ $("form-email").addEventListener("submit", async (e) => {
 
 $("email").addEventListener("input", () => { $("email").removeAttribute("aria-invalid"); notice("email-error", ""); });
 
+// ---------- Step 1b: password ----------
+$("btn-use-password").addEventListener("click", () => {
+  $("pw-email").value = $("email").value.trim();
+  $("password").value = "";
+  notice("password-error", "");
+  go("step-password");
+  setTimeout(() => $($("pw-email").value ? "password" : "pw-email").focus(), 50);
+});
+$("btn-use-email").addEventListener("click", () => showEmailStep());
+
+$("form-password").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("pw-email").value.trim().toLowerCase();
+  const password = $("password").value;
+  if (!looksLikeEmail(email) || !password) return notice("password-error", "Enter your email address and password.");
+  notice("password-error", "");
+  busy($("btn-password"), true, "Signing in…");
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  busy($("btn-password"), false);
+  if (error) {
+    return notice("password-error", error.code === "invalid_credentials" || /invalid login/i.test(error.message || "")
+      ? "That email and password don't match. Check them, or use an email link instead."
+      : friendlyAuthError(error));
+  }
+  $("password").value = "";
+  await loadConsent(data.user);
+});
+
 // ---------- Step 2: check inbox ----------
 function showCheckStep(email) {
   setEmail($("sent-to"), email);

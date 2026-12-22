@@ -1,4 +1,4 @@
-# AndrewAI login proof of concept
+# AndrewAI
 
 Proves ChatGPT can sign a customer in through Supabase (OAuth 2.1 server + email code)
 and that the MCP server answers only customers marked as having access.
@@ -19,6 +19,11 @@ and that the MCP server answers only customers marked as having access.
   - `assets/supabase-2.120.1.js` – supabase-js bundled locally (no CDN at runtime). Rebuild with
     `npx esbuild` from `@supabase/supabase-js` when upgrading, and update the import in `assets/ui.js`.
   - Pages carry a Content-Security-Policy meta tag naming the Supabase URL; update it if the Supabase URL changes.
+- `mcp-site/` + `netlify.toml` – the server's public address, https://mcp.andrewlogan.net/mcp (Netlify). It forwards to
+  the Edge Function's `/mcp/app` path and serves OpenAI's domain-check token. The direct Supabase URL keeps working.
+- `plugin/` – the ChatGPT listing: `plugin.json` (listing text, test cases, release notes), `mcp.json`, logo and skill.
+  Build the upload with `python3 tools/build_plugin.py andrewai-plugin.zip`; it refuses while a required link is empty.
+  Never put reviewer logins or Andrew's knowledge content in here.
 - `guides/` – domain + email sender setup, and the launch security review.
 
 ## Purchase pipeline (Stripe -> access)
