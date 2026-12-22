@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Sign in to AndrewAI</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f7fc;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Tap to finish connecting AndrewAI. This link works once.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f7fc;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+        <tr>
+          <td align="center" style="padding:0 0 20px;">
+            <img src="https://login.andrewlogan.net/assets/email-logo.png" width="80" height="80" alt="AndrewAI" style="display:block;border:0;width:80px;height:80px;border-radius:40px;">
+            <div style="margin-top:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;color:#0f1d36;">Andrew<span style="color:#0a63c9;">AI</span></div>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#ffffff;border:1px solid #dfe6f0;border-radius:16px;padding:32px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#15233a;">
+            <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;color:#0f1d36;">Sign in to AndrewAI</h1>
+            <p style="margin:0 0 24px;font-size:16px;line-height:1.55;color:#5a6a82;">Tap the button below to finish connecting AndrewAI. This link works once and expires soon, so open it on the same phone or computer if you can.</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="#0a63c9" style="border-radius:12px;">
+                  <a href="{{ .ConfirmationURL }}" target="_blank" style="display:block;padding:15px 20px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">Sign in to AndrewAI</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:24px 0 0;font-size:14px;line-height:1.55;color:#5a6a82;">Opened it somewhere else? That's fine. Finish there and you'll be taken back to ChatGPT.</p>
+            <p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#5a6a82;">Button not working? Copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#0a63c9;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:20px 8px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5a6a82;">
+            Sent to {{ .Email }} because someone asked to sign in to AndrewAI.<br>
+            If that wasn't you, ignore this email. Nobody can sign in without this link.<br>
+            AndrewAI &middot; Andrew Logan
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
