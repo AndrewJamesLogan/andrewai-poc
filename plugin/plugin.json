@@ -23,10 +23,10 @@
         "brandColorDark": "#5AA2FF",
         "composerIcon": "./assets/logo.png",
         "logo": "./assets/logo.png",
-        "websiteURL": "",
-        "supportURL": "",
-        "privacyPolicyURL": "",
-        "termsOfServiceURL": ""
+        "websiteURL": "https://www.andrewlogan.net/",
+        "supportURL": "https://login.andrewlogan.net/support/",
+        "privacyPolicyURL": "https://login.andrewlogan.net/privacy/",
+        "termsOfServiceURL": "https://login.andrewlogan.net/terms/"
       },
       "review": {
         "demo_recording_url": "",
