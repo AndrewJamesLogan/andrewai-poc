@@ -4,7 +4,7 @@
     python3 tools/build_plugin.py out.zip           # refuses while required links are missing
     python3 tools/build_plugin.py out.zip --draft   # zips anyway, leaving the empty fields out
 
-Limits: https://developers.openai.com/plugins/deploy/submission (checked 22 Dec 2026).
+Limits: https://developers.openai.com/plugins/deploy/submission and .../submission-errors (checked 23 Dec 2026).
 """
 import json
 import re
@@ -14,6 +14,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "plugin"
 LINKS = ["websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"]
+
+CATEGORIES = ["Productivity", "Creativity", "Developer Tools", "Business & Operations", "Data & Analytics", "Communication",
+              "Education & Research", "Security", "Finance", "Healthcare", "Travel", "Entertainment", "Other"]
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio of two #RRGGBB colours; 0 if either is malformed."""
+    if not all(re.fullmatch(r"#[0-9A-Fa-f]{6}", c) for c in (a, b)):
+        return 0
+    def luminance(c):
+        rgb = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    high, low = sorted([luminance(a), luminance(b)], reverse=True)
+    return (high + 0.05) / (low + 0.05)
 
 
 def main() -> int:
@@ -43,6 +58,17 @@ def main() -> int:
         check((ROOT / ui[field]).is_file(), f"{field}: file not found")
     cases = review["test_cases"]
     check(len(cases["positive"]) == 5 and len(cases["negative"]) == 3, "need exactly 5 positive and 3 negative test cases")
+    for kind, fields in [("positive", ["description", "prompt", "tools_triggered", "expected_behavior"]), ("negative", ["description", "prompt"])]:
+        for i, case in enumerate(cases[kind]):
+            for field in fields:  # tools_triggered is one comma-separated string, not a list
+                check(isinstance(case.get(field), str) and case[field].strip(), f"test_cases.{kind}.{i}.{field} must be a non-empty string")
+    check(ui["category"] in CATEGORIES, f"category: {ui['category']} is not on OpenAI's list")
+    check(len(ui["capabilities"]) <= 20 and all(isinstance(c, str) and 0 < len(c) <= 120 for c in ui["capabilities"]), "capabilities")
+    check(not any("@" in p for p in ui["defaultPrompt"]), "defaultPrompt must not contain @mentions")
+    check(contrast(ui["brandColor"], "#FFFFFF") >= 2, "brandColor needs 2:1 contrast against white")
+    check(contrast(ui["brandColorDark"], "#212121") >= 2, "brandColorDark needs 2:1 contrast against #212121")
+    check(isinstance(review["commerce"], bool), "commerce must be true or false")
+    check(openai["publication"].get("release_notes"), "release_notes")
     check(len(mcp["mcpServers"]) == 1, "exactly one MCP server")
 
     for holder, field in [(ui, f) for f in LINKS] + [(review, "demo_recording_url")]:
