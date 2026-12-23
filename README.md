@@ -56,7 +56,7 @@ purchase. `entitlements.access_until` shows when it lapses (null = lifetime). pg
 `refresh-entitlements-hourly` switches lapsed access off.
 
 Account deletion: pg_cron job `delete-ended-accounts-daily` deletes a sign-in account 14 days after access ends, or
-after the last sign-in if later. The policy at pages.andrewlogan.net/privacy-policy promises this, so change both together. Purchases are kept.
+after the last sign-in if later. The privacy policy promises this, so change them together. The policy is published twice with the same wording: pages.andrewlogan.net/privacy-policy and `docs/privacy/` (the plain copy the ChatGPT listing links to). Purchases are kept.
 
 Map a product to access:
 
