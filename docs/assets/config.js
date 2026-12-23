@@ -28,7 +28,7 @@ export const CONFIG = {
     support: "https://pages.andrewlogan.net/support",
   },
 
-  // Hosts the consent screen treats as the real ChatGPT / Claude. Anything else gets a warning,
+  // Hosts the consent screen treats as the real ChatGPT / Claude (platform.openai.com is the submission portal). Anything else gets a warning,
   // because anyone can register an OAuth app and call it "ChatGPT".
-  trustedReturnHosts: ["chatgpt.com", "chat.openai.com", "claude.ai"],
+  trustedReturnHosts: ["chatgpt.com", "chat.openai.com", "platform.openai.com", "claude.ai"],
 };
