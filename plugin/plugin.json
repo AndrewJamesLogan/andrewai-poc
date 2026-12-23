@@ -23,10 +23,10 @@
         "brandColorDark": "#5AA2FF",
         "composerIcon": "./assets/logo.png",
         "logo": "./assets/logo.png",
-        "websiteURL": "",
-        "supportURL": "",
-        "privacyPolicyURL": "",
-        "termsOfServiceURL": ""
+        "websiteURL": "https://www.andrewlogan.net/",
+        "supportURL": "https://pages.andrewlogan.net/support",
+        "privacyPolicyURL": "https://pages.andrewlogan.net/privacy-policy",
+        "termsOfServiceURL": "https://pages.andrewlogan.net/terms-and-conditions"
       },
       "review": {
         "demo_recording_url": "",
@@ -81,6 +81,7 @@
         }
       },
       "publication": {
+        "countries": [],
         "release_notes": "First release. AndrewAI members can ask questions about building a network marketing business and get answers drawn from Andrew Logan's books, trainings and Q&A sessions, with the source named."
       }
     }
