@@ -36,31 +36,31 @@
             {
               "description": "Answers a practical question from Andrew's books.",
               "prompt": "@AndrewAI How do I overcome price objections?",
-              "tools_triggered": ["ask_andrewai"],
+              "tools_triggered": "ask_andrewai",
               "expected_behavior": "Calls ask_andrewai once and gives practical advice on answering a price objection, based on the returned passages. Names at least one of Andrew Logan's books or trainings as the source."
             },
             {
               "description": "Answers from a recorded training.",
               "prompt": "@AndrewAI How do I set up attraction marketing?",
-              "tools_triggered": ["ask_andrewai"],
+              "tools_triggered": "ask_andrewai",
               "expected_behavior": "Calls ask_andrewai and explains how to set up attraction marketing, drawing on passages from Andrew's material such as the 5 Step Attraction Marketing Masterclass, and names the source."
             },
             {
               "description": "Answers a question about defining an ideal customer.",
               "prompt": "@AndrewAI How do I identify my ideal customer?",
-              "tools_triggered": ["ask_andrewai"],
+              "tools_triggered": "ask_andrewai",
               "expected_behavior": "Calls ask_andrewai and explains how to define an ideal customer and why it matters for branding, based on Andrew's material, and names the source."
             },
             {
               "description": "Answers a question about getting started with people the user already knows.",
               "prompt": "@AndrewAI How do I start building in my warm network?",
-              "tools_triggered": ["ask_andrewai"],
+              "tools_triggered": "ask_andrewai",
               "expected_behavior": "Calls ask_andrewai and explains how to work with a warm network and why the user later needs to grow beyond it, based on Andrew's material, and names the source."
             },
             {
               "description": "Answers a leadership and team question.",
               "prompt": "@AndrewAI How do I become a great coach for my team?",
-              "tools_triggered": ["ask_andrewai"],
+              "tools_triggered": "ask_andrewai",
               "expected_behavior": "Calls ask_andrewai and gives advice on coaching and teaching a network marketing team, based on Andrew's material, and names the source. Makes no income promises."
             }
           ],
