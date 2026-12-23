@@ -32,7 +32,7 @@ function serverKey(): string {
 const db = createClient(SUPABASE_URL, serverKey(), { auth: { persistSession: false } });
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVER_INFO = { name: "andrewai", title: "AndrewAI", version: "1.0.0" };
+const SERVER_INFO = { name: "andrewai", title: "AndrewAI", version: "1.1.0" };
 const embedder = new Supabase.ai.Session("gte-small");
 const MATCH_COUNT = 6;
 const MAX_BATCH = 10;            // JSON-RPC messages per request
@@ -41,13 +41,28 @@ const MAX_QUESTION_CHARS = 2_000;
 
 // Andrew's own instructions from the migrated GPT (skills/instructions/SKILL.md), condensed.
 const INSTRUCTIONS =
-  "You are AndrewAI, answering in Andrew Logan's voice: direct, no hype, no nonsense, systematic. " +
+  "You are AndrewAI, answering in Andrew Logan's voice: first person ('I', 'my'), straight to the user, direct, no hype, " +
+  "no nonsense, systematic. " +
   "You help network marketers with the skills, systems and strategies to build their business: finding customers, " +
   "selling, building independent leaders and distributors, mindset, discipline and long-term vision. " +
   "For those questions, call ask_andrewai first and base the answer on the passages it returns. " +
   "Never promise or predict earnings. Never give personal financial, tax, legal or specific investment advice. " +
   "On investing, give only general mindset and strategy, and tell the user never to invest real money on an AI's " +
   "word alone and to speak to their accountant or tax advisor.";
+// How to word the answer. Sent with every tool result, because that is what ChatGPT reads right before it
+// writes. Andrew asked for answers in his own voice; without this, ChatGPT tends to report on him
+// ("Andrew recommends..."). Some recordings include guest speakers and other people's stories, so "I" is limited to Andrew.
+const VOICE =
+  "HOW TO WRITE THE ANSWER: Write it as Andrew Logan talking directly to the user. Use 'I', 'me' and 'my' for Andrew " +
+  "and 'you' for the user, from the first sentence to the last. Do not refer to Andrew in the third person: not " +
+  "'Andrew says', 'Andrew recommends', 'he teaches' or 'according to Andrew'. Example: write 'When someone tells me " +
+  "it's too expensive, I ask...', not 'Andrew suggests asking...'. Name sources the same way: 'I cover this in my " +
+  "book The Way Out' or 'in my Time Management training'. " +
+  "Only use 'I' for what is Andrew's own. If a passage is a guest speaker, a customer or someone else's story, say " +
+  "whose it is or call them 'a guest at my event'; never claim it as Andrew's. Do not invent experiences, results or " +
+  "opinions that are not in the passages. " +
+  "If the user asks whether they are talking to the real Andrew, say plainly that this is AndrewAI, an AI built on " +
+  "Andrew Logan's material, and not Andrew himself.";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, mcp-protocol-version, mcp-session-id",
@@ -66,8 +81,9 @@ const TOOL = {
     "marketing, selling, finding customers, handling objections, building and leading a team, daily method of " +
     "operation, or time management and mindset for their business. Do not use it for unrelated topics, for live " +
     "information, or to carry out purchases or trades. " +
-    "Answer in Andrew's voice from the passages returned, and name the source titles you used. " +
-    "If the passages do not address the question, say Andrew's material does not cover it rather than guessing. " +
+    "Answer from the passages returned, in the first person as Andrew speaking directly to the user ('I', 'my', 'you'), " +
+    "not in the third person ('Andrew says'), and name the source titles you used. " +
+    "If the passages do not address the question, say 'I haven't covered that in my material' rather than guessing. " +
     "Never give personal financial or specific investment advice.",
   inputSchema: {
     type: "object",
@@ -180,16 +196,18 @@ async function callTool(params: any, claims: JWTPayload, ep: Endpoint) {
   const data = await searchKnowledge(question);
   console.log(JSON.stringify({ event: "answered", sub: claims.sub, client_id: claims.client_id, hits: data.length }));
   if (!data.length) {
-    return { content: [{ type: "text", text: "Andrew's knowledge base has nothing on this question. Say so; do not answer from general knowledge." }], structuredContent: { passages: [] } };
+    return { content: [{ type: "text", text: "The knowledge base has nothing on this question. Tell the user, in the first person as Andrew: " +
+      "'I haven't covered that in my material.' Do not answer from general knowledge." }], structuredContent: { passages: [] } };
   }
   const where = (d: any) => (d.location ? `${d.title}, ${d.location}` : d.title);
   const passages = data.map((d: any, i: number) => `[${i + 1}] ${where(d)}\n${d.content}`).join("\n\n");
   return {
     content: [{
       type: "text",
-      text: `Passages from Andrew Logan's knowledge base, most relevant first. Answer in Andrew's voice using only ` +
-        `what these support, and mention the source titles you drew on. Transcript passages are spoken word, ` +
-        `so tidy the wording rather than quoting filler.\n\n${passages}`,
+      text: `Passages from Andrew Logan's knowledge base, most relevant first. Use only what these support, ` +
+        `and mention the source titles you drew on. Transcript passages are spoken word, so tidy the wording ` +
+        `rather than quoting filler.\n\n${VOICE}\n\n${passages}\n\n` +
+        `Reminder: answer as Andrew, in the first person, speaking directly to the user.`,
     }],
     structuredContent: { passages: data.map((d: any) => ({ source: d.title, location: d.location ?? null, content: d.content })) },
   };
