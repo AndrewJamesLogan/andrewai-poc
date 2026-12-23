@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://dnkucyqrymjhmxcccvyg.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>Admin · AndrewAI</title>
+<link rel="icon" type="image/png" href="../assets/favicon-64.png">
+<link rel="stylesheet" href="../assets/andrewai.css">
+<link rel="stylesheet" href="../assets/admin.css">
+<link rel="modulepreload" href="../assets/supabase-2.120.1.js">
+<script type="module" src="../assets/admin.js"></script>
+</head>
+<body>
+<!-- Sign-in. This page holds no data: the server decides who is an admin on every request. -->
+<div class="shell" id="gate">
+  <header class="brand">
+    <div class="brand-mark"><img src="../assets/andrewai.webp" alt="" width="112" height="112"></div>
+    <p class="brand-name">Andrew<span>AI</span> admin</p>
+  </header>
+  <main class="card" aria-live="polite">
+    <section class="step center" id="step-loading">
+      <div class="spinner lg" role="status" aria-label="Loading"></div>
+    </section>
+    <section class="step" id="step-email" hidden>
+      <h1>Admin sign-in</h1>
+      <p class="lead">Enter your admin email and we'll send you a sign-in link.</p>
+      <form id="form-email" novalidate>
+        <label for="email">Email address</label>
+        <input class="input" id="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <button class="btn" type="submit" id="btn-send"><span>Email me a sign-in link</span></button>
+      </form>
+      <div class="notice err" id="email-error" role="alert" hidden><p></p></div>
+    </section>
+    <section class="step" id="step-check" hidden>
+      <h1>Check your email</h1>
+      <p class="lead">We sent a sign-in link to <strong id="sent-to"></strong>. Open it in this browser to go straight to the dashboard.</p>
+      <div class="actions"><button class="link-btn" type="button" id="btn-again">Use a different email or send again</button></div>
+    </section>
+    <section class="step" id="step-denied" hidden>
+      <h1>This account isn't an admin</h1>
+      <p class="lead">You're signed in as <strong id="denied-email"></strong>, which doesn't have access to this dashboard.</p>
+      <button class="btn" type="button" id="btn-switch"><span>Sign in with a different email</span></button>
+    </section>
+    <section class="step" id="step-error" hidden>
+      <h1>The dashboard didn't load</h1>
+      <p class="lead" id="load-error"></p>
+      <button class="btn" type="button" id="btn-retry"><span>Try again</span></button>
+    </section>
+  </main>
+</div>
+
+<div class="admin" id="app" hidden>
+  <header class="bar">
+    <img src="../assets/andrewai.webp" alt="" width="36" height="36">
+    <p class="bar-name">Andrew<span>AI</span> admin</p>
+    <span class="bar-user" id="me"></span>
+    <button class="link-btn" type="button" id="btn-signout">Sign out</button>
+  </header>
+
+  <main>
+    <div class="head">
+      <h1>Customers</h1>
+      <button class="btn small" type="button" id="btn-give">Give free access</button>
+    </div>
+    <label class="sr-only" for="search">Search by email</label>
+    <input class="input" id="search" type="search" placeholder="Search by email" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <div class="filters" id="filters" role="group" aria-label="Filter by access"></div>
+    <div class="notice err" id="list-error" role="alert" hidden><p></p></div>
+
+    <table class="list" id="list">
+      <thead><tr><th scope="col">Email</th><th scope="col">Access</th><th scope="col">Last activity</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden></p>
+    <div class="more"><span id="showing" role="status"></span><button class="link-btn" type="button" id="btn-more" hidden>Show more</button></div>
+  </main>
+</div>
+
+<dialog id="panel" aria-labelledby="panel-title">
+  <div class="panel-head"><h2 id="panel-title"></h2><button class="link-btn" type="button" data-close>Close</button></div>
+  <p class="panel-status"><span class="tag" id="panel-tag"></span> <span id="panel-summary"></span></p>
+  <div class="panel-actions" id="panel-actions"></div>
+  <form id="confirm" hidden novalidate>
+    <p id="confirm-text"></p>
+    <label for="reason">Reason (optional, only admins see it)</label>
+    <input class="input" id="reason" maxlength="500" autocomplete="off">
+    <div class="btn-row">
+      <button class="btn" type="submit" id="btn-confirm"></button>
+      <button class="btn secondary" type="button" id="btn-cancel">Cancel</button>
+    </div>
+  </form>
+  <div class="notice err" id="panel-error" role="alert" hidden><p></p></div>
+  <h3>Purchases</h3>
+  <ul class="entries" id="purchases"></ul>
+  <h3>Changes made by admins</h3>
+  <ul class="entries" id="history"></ul>
+</dialog>
+
+<dialog id="give" aria-labelledby="give-title">
+  <div class="panel-head"><h2 id="give-title">Give free access</h2><button class="link-btn" type="button" data-close>Close</button></div>
+  <p class="muted">AndrewAI will work for this email until you remove it. We don't email them, so let them know to sign in with this address.</p>
+  <form id="form-give" novalidate>
+    <label for="give-email">Email address</label>
+    <input class="input" id="give-email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <label for="give-reason" class="next">Reason (optional, only admins see it)</label>
+    <input class="input" id="give-reason" maxlength="500" autocomplete="off">
+    <button class="btn" type="submit" id="btn-give-go"><span>Give free access</span></button>
+  </form>
+  <div class="notice err" id="give-error" role="alert" hidden><p></p></div>
+</dialog>
+</body>
+</html>

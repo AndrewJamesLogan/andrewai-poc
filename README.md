@@ -59,8 +59,20 @@ Map a product to access:
     insert into public.offers (match_type, match_value, tier, label, access_days) values ('product_name', 'vip mentorship', 'standard', 'VIP monthly', 35);
     select public.refresh_all_entitlements();
 
+## Admin dashboard
+https://login.andrewlogan.net/admin/ lists customers and gives, removes, suspends and restores access.
+- Page: `docs/admin/`, `docs/assets/admin.js`, `admin.css`. It is public and holds no data.
+- Rules: `supabase/migrations/20261223050000_admin_dashboard.sql`. Every call checks `private.admins` against the
+  live account and session. Tokens held by ChatGPT are refused, even for an admin.
+- Add or remove an admin (SQL editor; never commit the emails, this repo is public):
+  `insert into private.admins (email) values ('someone@example.com');` / `delete from private.admins where email = '...';`
+- Suspending sets `entitlements.suspended_at`, which keeps `has_access` off through renewals and the hourly refresh.
+- Each change is recorded in `private.admin_actions` with the admin, time and reason.
+- An admin with no AndrewAI access of their own is signed out by the 14-day account clean-up; they just sign in again.
+- Test: `supabase/tests/admin_dashboard_test.sql` (SQL editor; rolls itself back).
+
 ## Manual access switch (SQL editor)
-`has_access = manual_access or purchase_access`. Hand-granted testers use `manual_access`:
+The dashboard does this for you. `has_access = (manual_access or purchase_access) and not suspended`. Hand-granted testers use `manual_access`:
 
     insert into public.entitlements (email, has_access, manual_access) values ('someone@example.com', true, true)
       on conflict (email) do update set manual_access = true, has_access = true, updated_at = now();
