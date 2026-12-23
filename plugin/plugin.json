@@ -24,9 +24,9 @@
         "composerIcon": "./assets/logo.png",
         "logo": "./assets/logo.png",
         "websiteURL": "https://www.andrewlogan.net/",
-        "supportURL": "https://login.andrewlogan.net/support/",
-        "privacyPolicyURL": "https://login.andrewlogan.net/privacy/",
-        "termsOfServiceURL": "https://login.andrewlogan.net/terms/"
+        "supportURL": "https://pages.andrewlogan.net/support",
+        "privacyPolicyURL": "https://pages.andrewlogan.net/privacy-policy",
+        "termsOfServiceURL": "https://pages.andrewlogan.net/terms-and-conditions"
       },
       "review": {
         "demo_recording_url": "",

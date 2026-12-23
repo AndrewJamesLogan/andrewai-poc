@@ -23,9 +23,9 @@ export const CONFIG = {
 
   // Footer links. Leave a value empty to hide that link.
   links: {
-    privacy: "https://login.andrewlogan.net/privacy/",
-    terms: "https://login.andrewlogan.net/terms/",
-    support: "https://login.andrewlogan.net/support/",
+    privacy: "https://pages.andrewlogan.net/privacy-policy",
+    terms: "https://pages.andrewlogan.net/terms-and-conditions",
+    support: "https://pages.andrewlogan.net/support",
   },
 
   // Hosts the consent screen treats as the real ChatGPT / Claude. Anything else gets a warning,

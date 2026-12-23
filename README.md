@@ -12,9 +12,9 @@ and that the MCP server answers only customers marked as having access.
 - `supabase/functions/kb-ingest/index.ts` – one-off loader used to import the knowledge base (disabled in
   Supabase after use; redeploy with a fresh token to re-import).
 - `tools/chunk.py` – turns Andrew's 20 reference files (extracted to text) into the chunk bundle that kb-ingest loads.
+  19 files are live since 23 Dec 2026: leave out "Creating Freedom with Eric Worre" when reloading.
 - `docs/` – the sign-in site (GitHub Pages, served from /docs on main). Everything in it is public.
   - `oauth/consent/` – sign in by email, then the Allow screen. Supabase's OAuth server sends ChatGPT here.
-  - `privacy/`, `terms/`, `support/` – public pages the ChatGPT listing and the site footer link to. Andrew approves wording changes.
   - `reset/` – demo helper: clears saved approvals and signs the browser out.
   - `assets/config.js` – the one file to edit for sign-in method (`link` / `code`), email sender name and footer links.
   - `assets/supabase-2.120.1.js` – supabase-js bundled locally (no CDN at runtime). Rebuild with
@@ -56,7 +56,7 @@ purchase. `entitlements.access_until` shows when it lapses (null = lifetime). pg
 `refresh-entitlements-hourly` switches lapsed access off.
 
 Account deletion: pg_cron job `delete-ended-accounts-daily` deletes a sign-in account 14 days after access ends, or
-after the last sign-in if later. The privacy policy promises this, so change both together. Purchases are kept.
+after the last sign-in if later. The policy at pages.andrewlogan.net/privacy-policy promises this, so change both together. Purchases are kept.
 
 Map a product to access:
 
