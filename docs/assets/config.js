@@ -15,8 +15,8 @@ export const CONFIG = {
   signInMethod: "link",
 
   // Who the sign-in email comes from, so buyers know what to look for in their inbox.
-  // Change to e.g. "AndrewAI <login@yourdomain.com>" once custom SMTP is set up.
-  emailSender: "Supabase Auth",
+  // Custom SMTP (Resend, login@mail.andrewlogan.net) is live since 21 Dec 2026.
+  emailSender: "AndrewAI",
 
   // Seconds before "Resend" is allowed again (Supabase's default limit is 60).
   resendCooldownSeconds: 60,
