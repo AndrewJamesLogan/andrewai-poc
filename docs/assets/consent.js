@@ -17,6 +17,9 @@ const urlError = (() => {
   return code ? { code, description: h.get("error_description") || params.get("error_description") || "" } : null;
 })();
 
+// True when an emailed link just signed this browser in, so we know which account they mean.
+const arrivedByEmailLink = /(^#|&)access_token=/.test(location.hash);
+
 const supabase = supabaseClient(true);
 const EMAIL_KEY = "andrewai.signin.email";
 let currentStep = "step-loading";
@@ -177,6 +180,29 @@ $("form-code").addEventListener("submit", async (e) => {
   await loadConsent(data.user);
 });
 
+// ---------- Account choice (browser already signed in) ----------
+// Supabase ties a connect request to the first account that opens it, for good. So a saved
+// sign-in must be confirmed before loadConsent(); after that, switching means a new request.
+let savedUser = null;
+async function showAccountStep(user) {
+  savedUser = user;
+  setEmail($("account-email"), user.email || "");
+  $("account-initial").textContent = (user.email || "?").charAt(0);
+  $("account-no-membership").hidden = (await checkMembership()) !== false;
+  go("step-account");
+}
+$("btn-account-continue").addEventListener("click", () => loadConsent(savedUser));
+
+async function forgetAccount() {
+  await supabase.auth.signOut({ scope: "local" });
+  $("email").value = "";
+  sessionStorage.removeItem(EMAIL_KEY);
+}
+$("btn-account-other").addEventListener("click", async () => {
+  await forgetAccount();
+  showEmailStep();
+});
+
 // ---------- Step 3: consent ----------
 function hostOf(uri) { try { return new URL(uri).hostname.toLowerCase(); } catch { return ""; } }
 function isTrustedHost(host) {
@@ -202,9 +228,10 @@ async function loadConsent(user) {
       checkMembership(),
     ]);
     if (error) {
+      // Supabase also answers 404 when a different account opened this request first.
       const expired = error.status === 404 || error.status === 400 || /not found|expired|invalid/i.test(error.message || "");
       return expired
-        ? fail("This request has expired", "Go back to ChatGPT and connect AndrewAI again. It only takes a moment.")
+        ? fail("Please connect again", "This request has expired or was opened with a different account. Go back to ChatGPT and connect AndrewAI again. It only takes a moment.")
         : fail("Something went wrong", "Please go back to ChatGPT and try connecting again.", error.message);
     }
     if (!data.authorization_id && data.redirect_url) return finish(data.redirect_url, "You're already connected", "Taking you back…");
@@ -265,10 +292,8 @@ $("btn-deny").addEventListener("click", async () => {
 });
 
 $("btn-switch").addEventListener("click", async () => {
-  await supabase.auth.signOut({ scope: "local" });
-  $("email").value = "";
-  sessionStorage.removeItem(EMAIL_KEY);
-  showEmailStep();
+  await forgetAccount();
+  fail("You're signed out", "To use a different email, go back to ChatGPT and connect AndrewAI again. We'll ask which email to use.");
 });
 
 // ---------- Start ----------
@@ -285,7 +310,7 @@ async function start() {
   // getUser() asks the server, so a deleted or signed-out account isn't trusted from storage.
   const user = session ? (await supabase.auth.getUser()).data.user : null;
 
-  if (user) return loadConsent(user);
+  if (user) return arrivedByEmailLink ? loadConsent(user) : showAccountStep(user);
 
   if (urlError) {
     const expired = /otp_expired|expired|access_denied/i.test(urlError.code + urlError.description);

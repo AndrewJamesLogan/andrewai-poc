@@ -31,6 +31,25 @@
       <p class="muted" id="loading-text">One moment…</p>
     </section>
 
+    <!-- 0. This browser is already signed in: confirm the account before it is tied to the request -->
+    <section class="step" id="step-account" hidden>
+      <h1>Choose your account</h1>
+      <p class="lead">Connect AndrewAI with this account, or use a different email.</p>
+      <div class="chip">
+        <div class="avatar" id="account-initial" aria-hidden="true">A</div>
+        <div class="who"><small>Signed in as</small><span id="account-email"></span></div>
+      </div>
+      <div class="notice warn" id="account-no-membership" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 4h.01"/></svg>
+        <div>
+          <p><strong>We can't find an AndrewAI membership for this email.</strong></p>
+          <p>If your membership is under a different email, choose <b>Use a different email</b>. You can still connect, but AndrewAI won't answer until a membership is active.</p>
+        </div>
+      </div>
+      <button class="btn" type="button" id="btn-account-continue"><span>Continue</span></button>
+      <div class="actions"><button class="link-btn" type="button" id="btn-account-other">Use a different email</button></div>
+    </section>
+
     <!-- 1. Email -->
     <section class="step" id="step-email" hidden>
       <h1>Sign in to connect</h1>
@@ -143,7 +162,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 4h.01"/></svg>
         <div>
           <p><strong>We can't find an AndrewAI membership for this email.</strong></p>
-          <p>If your membership is under a different email, tap <b>Switch</b> and use that one. You can still connect, but AndrewAI won't answer until a membership is active.</p>
+          <p>If your membership is under a different email, tap <b>Switch</b>, then connect again with that one. You can still connect, but AndrewAI won't answer until a membership is active.</p>
         </div>
       </div>
 
