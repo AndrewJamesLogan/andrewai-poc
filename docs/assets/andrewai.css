@@ -246,3 +246,13 @@ label { display: block; font-weight: 600; font-size: .92rem; margin: 0 0 6px; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 label.next { margin-top: 16px; }
+
+/* Privacy policy */
+.shell.wide { max-width: 720px; }
+.policy .brand-name { margin: 0 0 10px; font-size: 1rem; }
+.policy h2 { margin: 32px 0 0; padding-top: 24px; border-top: 1px solid var(--line); font-size: 1.25rem; color: var(--navy); }
+.policy h3 { margin: 20px 0 4px; font-size: 1.02rem; color: var(--navy); }
+.policy p { margin: 0 0 12px; }
+.policy ul { margin: 0 0 12px; padding-left: 20px; }
+.policy li + li { margin-top: 6px; }
+.policy a { color: var(--brand); }
