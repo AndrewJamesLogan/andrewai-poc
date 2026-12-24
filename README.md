@@ -73,7 +73,13 @@ https://login.andrewlogan.net/admin/ lists customers and gives, removes, suspend
 - Suspending sets `entitlements.suspended_at`, which keeps `has_access` off through renewals and the hourly refresh.
 - Each change is recorded in `private.admin_actions` with the admin, time and reason.
 - An admin with no AndrewAI access of their own is signed out by the 14-day account clean-up; they just sign in again.
-- Test: `supabase/tests/admin_dashboard_test.sql` (SQL editor; rolls itself back).
+- Overview, chart, activity feed and customer timeline: `supabase/migrations/20261224083000_admin_overview.sql`, read-only
+  functions behind the same admin check. Apply it before publishing the page that uses it.
+- "New customers" counts each person once, at their first real payment. Test payments are left out of the numbers and
+  labelled in the feed. "Due to renew" assumes the 35-day monthly offers (`offers.access_days`).
+- Dark mode follows the device until someone picks a theme (`docs/assets/admin-theme.js`).
+- Tests: `supabase/tests/admin_dashboard_test.sql` and `admin_overview_test.sql` (SQL editor; they roll themselves back
+  by ending in an error that says "0 failed").
 
 ## Manual access switch (SQL editor)
 The dashboard does this for you. `has_access = (manual_access or purchase_access) and not suspended`. Hand-granted testers use `manual_access`:
