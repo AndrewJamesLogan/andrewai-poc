@@ -11,6 +11,7 @@
 <link rel="icon" type="image/png" href="../assets/favicon-64.png">
 <link rel="stylesheet" href="../assets/andrewai.css">
 <link rel="stylesheet" href="../assets/admin.css">
+<script src="../assets/admin-theme.js"></script>
 <link rel="modulepreload" href="../assets/supabase-2.120.1.js">
 <script type="module" src="../assets/admin.js"></script>
 </head>
@@ -53,17 +54,57 @@
   </main>
 </div>
 
+<svg hidden aria-hidden="true">
+  <symbol id="i-purchase" viewBox="0 0 24 24"><path d="M3 4h2.2l2.3 11h10.2l2.1-8H6.4"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="16.5" cy="19.5" r="1.4"/></symbol>
+  <symbol id="i-renewal" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14.3 4l1.7-2m0 5v-5h-5"/></symbol>
+  <symbol id="i-loss" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-admin" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 2.9 7.6 7 9.5 4.1-1.9 7-5.2 7-9.5V6z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol>
+</svg>
+
 <div class="admin" id="app" hidden>
   <header class="bar">
     <img src="../assets/andrewai.webp" alt="" width="36" height="36">
     <p class="bar-name">Andrew<span>AI</span> admin</p>
     <span class="bar-user" id="me"></span>
+    <button class="icon-btn" type="button" id="btn-theme"><svg aria-hidden="true"><use href="#i-theme"/></svg></button>
     <button class="link-btn" type="button" id="btn-signout">Sign out</button>
   </header>
 
   <main>
+    <section aria-label="Overview" id="overview" aria-busy="true">
+      <dl class="tiles">
+        <div class="tile"><dt>Active members</dt><dd id="n-active"></dd><dd class="sub" id="s-active"></dd></div>
+        <div class="tile"><dt>New this month</dt><dd id="n-new"></dd><dd class="sub" id="s-new"></dd></div>
+        <div class="tile"><dt>Due to renew</dt><dd id="n-due"></dd><dd class="sub">Monthly payments, next 7 days</dd></div>
+        <div class="tile"><dt>Lost access</dt><dd id="n-lost"></dd><dd class="sub">In the last 30 days</dd></div>
+      </dl>
+      <div class="notice err" id="overview-error" role="alert" hidden><p></p></div>
+      <div class="pair">
+        <div class="card-flat">
+          <div class="card-head">
+            <h2>New customers</h2>
+            <div class="switch" role="group" aria-label="Period">
+              <button type="button" data-range="days" aria-pressed="false">30 days</button>
+              <button type="button" data-range="months" aria-pressed="true">12 months</button>
+            </div>
+          </div>
+          <div class="legend"><span class="key lifetime">Lifetime</span><span class="key monthly">Monthly</span></div>
+          <div class="plot" id="plot"><svg id="chart" role="img" tabindex="0"></svg><div class="tip" id="tip" hidden></div><p class="plot-empty" id="plot-empty" hidden>No sales in this period yet. The chart fills in with the first one.</p></div>
+          <details><summary>Show as a table</summary><div class="table-scroll"><table class="mini"><thead><tr><th scope="col">Period</th><th scope="col">Lifetime</th><th scope="col">Monthly</th></tr></thead><tbody id="chart-rows"></tbody></table></div></details>
+        </div>
+        <div class="card-flat">
+          <div class="card-head"><h2>Recent activity</h2></div>
+          <ul class="feed" id="feed"></ul>
+          <button class="link-btn" type="button" id="btn-feed" hidden>Show more</button>
+        </div>
+      </div>
+    </section>
+
     <div class="head">
       <h1>Customers</h1>
+      <button class="btn small secondary" type="button" id="btn-csv">Download CSV</button>
       <button class="btn small" type="button" id="btn-give">Give free access</button>
     </div>
     <label class="sr-only" for="search">Search by email</label>
@@ -80,9 +121,18 @@
   </main>
 </div>
 
-<dialog id="panel" aria-labelledby="panel-title">
-  <div class="panel-head"><h2 id="panel-title"></h2><button class="link-btn" type="button" data-close>Close</button></div>
-  <p class="panel-status"><span class="tag" id="panel-tag"></span> <span id="panel-summary"></span></p>
+<dialog class="drawer" id="panel" aria-labelledby="panel-title">
+  <div class="panel-head">
+    <span class="avatar lg" id="panel-avatar" aria-hidden="true"></span>
+    <div><h2 id="panel-title"></h2><span class="tag" id="panel-tag"></span></div>
+    <button class="link-btn" type="button" data-close>Close</button>
+  </div>
+  <p class="panel-status" id="panel-summary"></p>
+  <dl class="facts">
+    <div><dt>Customer since</dt><dd id="f-since"></dd></div>
+    <div><dt>Paid so far</dt><dd id="f-paid"></dd></div>
+    <div><dt>Last signed in</dt><dd id="f-seen"></dd></div>
+  </dl>
   <div class="panel-actions" id="panel-actions"></div>
   <form id="confirm" hidden novalidate>
     <p id="confirm-text"></p>
@@ -94,10 +144,8 @@
     </div>
   </form>
   <div class="notice err" id="panel-error" role="alert" hidden><p></p></div>
-  <h3>Purchases</h3>
-  <ul class="entries" id="purchases"></ul>
-  <h3>Changes made by admins</h3>
-  <ul class="entries" id="history"></ul>
+  <h3>Timeline</h3>
+  <ul class="feed timeline" id="timeline"></ul>
 </dialog>
 
 <dialog id="give" aria-labelledby="give-title">
