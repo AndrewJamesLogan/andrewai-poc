@@ -76,9 +76,11 @@ https://login.andrewlogan.net/admin/ lists customers and gives, removes, suspend
 - Overview, chart, activity feed and customer timeline: `supabase/migrations/20261224083000_admin_overview.sql`, read-only
   functions behind the same admin check. Apply it before publishing the page that uses it.
 - "New customers" counts each person once, at their first real payment. Test payments are left out of the numbers and
-  labelled in the feed. "Due to renew" assumes the 35-day monthly offers (`offers.access_days`).
+  labelled in the feed. A Stripe subscription counts from its start date, not from when we first heard of it.
+- "Lifetime" is only for one-time purchases. Stripe subscriptions show as monthly with their renewal date
+  (`20261229090000_admin_subscriptions.sql`); ClickFunnels monthly offers run for `offers.access_days` (35) per payment.
 - Dark mode follows the device until someone picks a theme (`docs/assets/admin-theme.js`).
-- Tests: `supabase/tests/admin_dashboard_test.sql` and `admin_overview_test.sql` (SQL editor; they roll themselves back
+- Tests: `supabase/tests/admin_dashboard_test.sql`, `admin_overview_test.sql` and `admin_subscriptions_test.sql` (SQL editor; they roll themselves back
   by ending in an error that says "0 failed").
 
 ## Manual access switch (SQL editor)
