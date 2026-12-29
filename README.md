@@ -79,6 +79,8 @@ https://login.andrewlogan.net/admin/ lists customers and gives, removes, suspend
   labelled in the feed. A Stripe subscription counts from its start date, not from when we first heard of it.
 - "Lifetime" is only for one-time purchases. Stripe subscriptions show as monthly with their renewal date
   (`20261229090000_admin_subscriptions.sql`); ClickFunnels monthly offers run for `offers.access_days` (35) per payment.
+- Testers: `insert into private.testers (email) values ('someone@example.com');` treats everything they pay as a test
+  payment (`20261229100000_admin_testers.sql`). Access is separate: give them free access. Never commit the emails.
 - Dark mode follows the device until someone picks a theme (`docs/assets/admin-theme.js`).
 - Tests: `supabase/tests/admin_dashboard_test.sql`, `admin_overview_test.sql` and `admin_subscriptions_test.sql` (SQL editor; they roll themselves back
   by ending in an error that says "0 failed").

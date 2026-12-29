@@ -69,5 +69,15 @@ begin
     and r->'timeline'->0->'products'->>0 = 'ZZ Group - $27 per month' and (r->>'customer_since')::timestamptz = to_timestamp(t - 400 * d);
   log := log || E'\n' || case when ok then 'pass' else 'FAIL ' || r::text end || ' older member: name, start date, partial total'; fails := fails + (ok is not true)::int;
 
+  insert into private.testers (email) values ('zz-new@example.com'), ('zz-soon@example.com');
+  perform public.admin_set_access(e, 'grant') from unnest(array['zz-new@example.com', 'zz-soon@example.com']) e;
+  o0 := public.admin_overview();
+  r := public.admin_customer('zz-new@example.com');
+  ok := r->>'status' = 'free' and (r->>'has_access')::boolean and r->'paid' = '[]' and r->>'paid_since' is null
+    and (select bool_and((x->>'test')::boolean) from jsonb_array_elements(r->'timeline') x where x->>'kind' = 'purchase')
+    and (o1->>'active')::int = (o0->>'active')::int and (o1->>'renewals_due')::int - (o0->>'renewals_due')::int = 1
+    and (o1->>'new_this_month')::int > (o0->>'new_this_month')::int;
+  log := log || E'\n' || case when ok then 'pass' else 'FAIL ' || r::text end || ' testers: access stays, payments leave the figures'; fails := fails + (ok is not true)::int;
+
   raise exception E'% failed (rolled back)%', fails, log;
 end $t$;
