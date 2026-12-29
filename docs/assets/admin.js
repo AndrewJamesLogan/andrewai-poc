@@ -284,6 +284,9 @@ function emailButton(email) {
   return b;
 }
 
+// A Stripe subscription renews by itself; ClickFunnels access runs to a date that each payment moves.
+const until = (c) => (c.renews_at ? `renews ${day(c.renews_at)}` : `${c.ending ? "ends" : "until"} ${day(c.access_until)}`);
+
 function render({ counts, total }) {
   const all = Object.values(counts).reduce((a, b) => a + b, 0);
   const chip = (status, label, n) => {
@@ -296,7 +299,7 @@ function render({ counts, total }) {
 
   $("rows").replaceChildren(...view.rows.map((c) => el("tr", { onclick: () => openCustomer(c.email) },
     el("td", {}, el("div", { className: "who" }, avatar(c.email), emailButton(c.email))),
-    el("td", {}, setTag(el("span"), c.status), c.status === "monthly" ? el("small", { textContent: `until ${day(c.access_until)}` }) : ""),
+    el("td", {}, setTag(el("span"), c.status), c.status === "monthly" ? el("small", { textContent: until(c) }) : ""),
     el("td", { textContent: day(c.last_activity) }))));
   $("list").hidden = !view.rows.length;
   $("empty").hidden = !!view.rows.length;
@@ -328,8 +331,8 @@ $("btn-csv").addEventListener("click", async () => {
       rows.push(...data.rows);
       total = data.total;
     } while (rows.length < total);
-    const lines = [["Email", "Access", "Access until", "Customer since", "Last activity"],
-      ...rows.map((c) => [c.email, STATUS[c.status]?.label ?? c.status, c.status === "monthly" ? csvDay(c.access_until) : "", csvDay(c.customer_since), csvDay(c.last_activity)])];
+    const lines = [["Email", "Access", "Next renewal", "Access until", "Customer since", "Last activity"],
+      ...rows.map((c) => [c.email, STATUS[c.status]?.label ?? c.status, c.status === "monthly" ? csvDay(c.renews_at) : "", c.status === "monthly" && !c.renews_at ? csvDay(c.access_until) : "", csvDay(c.customer_since), csvDay(c.last_activity)])];
     const url = URL.createObjectURL(new Blob(["\ufeff", lines.map((l) => l.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" }));
     el("a", { href: url, download: `andrewai-customers-${csvDay(new Date())}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
@@ -353,7 +356,9 @@ async function openCustomer(email) {
 function summary(c) {
   const access = {
     lifetime: "Bought AndrewAI outright.",
-    monthly: `Paid until ${day(c.access_until)}, extended by each payment.`,
+    monthly: c.renews_at ? `Monthly subscription, renews ${day(c.renews_at)}.`
+      : c.ending ? `Monthly subscription, cancelled. Access ends ${day(c.access_until)}.`
+      : `Paid until ${day(c.access_until)}, extended by each payment.`,
     free: "Given by an admin.",
     suspended: `Blocked since ${day(c.suspended_at)}.`,
     ended: `Access ended ${day(c.access_ended_at)}.`,
@@ -367,6 +372,7 @@ function showCustomer(c) {
   setEmail($("panel-title"), c.email);
   avatar(c.email, $("panel-avatar"));
   $("f-since").textContent = day(c.customer_since) || "Not yet";
+  $("f-paid-label").textContent = c.paid_since ? `Paid since ${day(c.paid_since)}` : "Paid so far";
   $("f-paid").textContent = c.paid.map((p) => money(p.amount, p.currency)).join(" + ") || "Nothing";
   $("f-seen").textContent = c.last_sign_in_at ? sentence(ago(c.last_sign_in_at)) : "Never";
   setTag($("panel-tag"), c.status);
